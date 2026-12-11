@@ -64,17 +64,19 @@
     </div>
   </div>
 
-  <!-- ==================== 麥克風無法啟用彈窗 ==================== -->
-  <div id="micModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl">
+  <!-- ==================== 麥克風無法啟用彈窗（含詳細診斷） ==================== -->
+  <div id="micModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl my-auto">
       <div class="text-2xl sm:text-3xl font-extrabold text-yellow-400">⚠️ 無法存取麥克風</div>
-      <p id="micModalReason" class="text-white text-base sm:text-lg leading-relaxed">
+      <p id="micModalReason" class="text-white text-base leading-relaxed font-semibold bg-red-950/50 border border-red-800 rounded-2xl p-3.5">
         瀏覽器未能取得麥克風權限。
       </p>
-      <div class="bg-black/70 border border-zinc-700 rounded-2xl p-4 text-sm text-zinc-300 space-y-1.5">
-        <div class="font-bold text-yellow-400">📱 iPad Safari 排解方式：</div>
-        <p>1. 請確認網址為 <span class="text-white font-bold">https://</span> 開頭（不可直接開啟本機檔案）。</p>
-        <p>2. 點擊 Safari 網址列左側「大小 / 設定圖示」→「網站設定」→ 麥克風改為「<span class="text-white font-bold">允許</span>」。</p>
+      <div class="bg-black/70 border border-zinc-700 rounded-2xl p-4 text-sm text-zinc-300 space-y-2">
+        <div class="font-bold text-yellow-400">📱 iPad 常見 4 項檢查：</div>
+        <p>1. <span class="text-white font-bold">不可在通訊軟體內開啟</span>：若從 WhatsApp、LINE、Gmail 或「檔案 App」預覽點開，系統會封鎖麥克風。請點右下角指南針圖示改用「<span class="text-yellow-300 font-bold">Safari</span>」開啟。</p>
+        <p>2. <span class="text-white font-bold">必須為 https:// 網址</span>：不可直接開啟本機 HTML 檔案（file://）。</p>
+        <p>3. <span class="text-white font-bold">檢查 iPad 系統設定</span>：前往 iPad「設定」→「App」→「Safari」→ 確認「麥克風」為「詢問」或「允許」。</p>
+        <p>4. <span class="text-white font-bold">確認無其他 App 佔用</span>：關閉 Zoom、Teams 或語音備忘錄後再試。</p>
       </div>
       <div class="flex flex-col sm:flex-row gap-3 pt-1">
         <button id="btnRetryMic" type="button" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-lg py-3.5 px-5 rounded-2xl transition active:scale-95">
@@ -376,7 +378,7 @@
     // 將「學校總控台 Web App URL」貼於下方單引號中並上傳至網站空間，
     // 全校所有 iPad 與家長裝置打開即可自動載入老師名單，完全無需手動輸入網址！
     // =========================================================================
-    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbzRpFapbp5qgSSb3wCQcSx6vNJR9REGL-EDlMYFoEvyFohfpuW8x6Fk_dIyg9rCI-U4/exec';
+    const DEFAULT_MASTER_HUB_URL = '';
 
     const STORAGE_KEY_HUB = 'sen_quiz_master_hub_url_v3';
     const STATE = {
@@ -411,8 +413,9 @@
       results: [],
       simulationMode: false,
 
-      // Web Audio 與 WAV 錄音器
+      // Web Audio 與持久麥克風串流（避免 iPad Safari 重複授權與按鍵手勢過期）
       audioCtx: null,
+      sharedMicStream: null,
       decodedTeacherBuffers: new Map(), // audioFileId -> AudioBuffer
       activeBufferSource: null,
       currentUtterance: null,
@@ -622,17 +625,12 @@
     };
 
     /* =========================================================================
-     * 核心修復：iPad Safari 專用 16kHz PCM WAV 錄音引擎
-     * -------------------------------------------------------------------------
-     * 解決過往 MediaRecorder(audio/mp4) 在 iPad Safari 上常見的三大致命問題：
-     * 1. SpeechSynthesis 朗讀後中斷既有麥克風軌道，導致錄出 0 位元組或靜音檔
-     * 2. Safari 產出的片段化 MP4/M4A 缺乏正確 moov 標頭，造成 iPad 及 Google Drive 無法播放
-     * 3. AudioContext 未接上靜音輸出節點（Gain=0 -> destination）導致 WebKit 不拉取音訊幀
+     * iPad Safari 專用 16kHz PCM WAV 錄音引擎（支援手勢內首次取流＋重用串流）
      * ========================================================================= */
     function setSafariAudioSession(mode) {
       try {
         if ('audioSession' in navigator && navigator.audioSession) {
-          navigator.audioSession.type = mode; // 'playback' 或 'play-and-record'
+          navigator.audioSession.type = mode;
         }
       } catch (e) { /* 舊版系統忽略 */ }
     }
@@ -647,7 +645,6 @@
         try {
           await app.audioCtx.resume();
         } catch (e) {
-          // 若舊 Context 卡死在 interrupted，重建一個全新 Context
           try { await app.audioCtx.close(); } catch (_) {}
           app.audioCtx = new AudioCtx();
           await app.audioCtx.resume();
@@ -656,31 +653,39 @@
       return app.audioCtx;
     }
 
-    async function acquireCleanMicStream() {
+    function releaseSharedMicStream() {
+      if (app.sharedMicStream) {
+        try {
+          app.sharedMicStream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        app.sharedMicStream = null;
+      }
+    }
+
+    function setSharedMicEnabled(enabled) {
+      if (!app.sharedMicStream) return;
+      app.sharedMicStream.getAudioTracks().forEach(t => {
+        t.enabled = enabled;
+      });
+    }
+
+    /** 請求麥克風串流（不加嚴苛限制，最大化相容所有 iPad 機型與外接麥克風） */
+    function requestBasicMicStream() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('瀏覽器不支援麥克風 API（請確認使用 HTTPS 網址）');
+        const reason = !window.isSecureContext
+          ? `目前網頁非安全連線（${window.location.protocol}），Safari 僅允許在 https:// 網址啟用麥克風。`
+          : '目前瀏覽器不支援 mediaDevices.getUserMedia（請改用新版 Apple Safari 開啟，勿使用 App 內建瀏覽器）。';
+        const err = new Error(reason);
+        err.name = 'UnsupportedEnvironment';
+        return Promise.reject(err);
       }
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        });
-      } catch (err) {
-        // 若裝置拒絕進階音訊條件，自動退回最相容的基本麥克風請求
-        if (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError' || err.name === 'TypeError') {
-          return await navigator.mediaDevices.getUserMedia({ audio: true });
-        }
-        throw err;
-      }
+      return navigator.mediaDevices.getUserMedia({ audio: true });
     }
 
     const WavRecorder = {
       isRecording: false,
       stream: null,
+      ownsStream: false,
       sourceNode: null,
       processorNode: null,
       silentGain: null,
@@ -689,25 +694,30 @@
       peakLevel: 0,
       totalInputSamples: 0,
 
-      async start(onLevelCallback) {
+      async start(existingStream, onLevelCallback) {
         this.cleanupNodes();
         setSafariAudioSession('play-and-record');
 
         const ctx = await ensureAudioContextRunning();
         if (!ctx) throw new Error('裝置不支援 Web Audio API');
 
-        // 每次錄音皆取得全新且活躍的麥克風串流，避免受上一題語音朗讀干擾而靜音
-        const stream = await acquireCleanMicStream();
-        const track = stream.getAudioTracks()[0];
-        if (!track || track.readyState !== 'live') {
-          stream.getTracks().forEach(t => t.stop());
-          throw new Error('麥克風音訊軌道未就緒');
+        let stream = existingStream;
+        let owns = false;
+
+        // 檢查預先取得的全程麥克風串流是否仍處於活躍狀態（避免藍牙空白鍵觸發時因無觸控手勢而被 Safari 擋下）
+        const activeTrack = stream && stream.getAudioTracks().find(t => t.readyState === 'live');
+        if (activeTrack) {
+          activeTrack.enabled = true;
+        } else {
+          stream = await requestBasicMicStream();
+          owns = true;
+          app.sharedMicStream = stream;
         }
 
-        // 若音訊 Context 剛好因啟動麥克風被系統暫停，立即恢復
         if (ctx.state !== 'running') await ctx.resume();
 
         this.stream = stream;
+        this.ownsStream = owns;
         this.inputSampleRate = ctx.sampleRate || 48000;
         this.chunks = [];
         this.peakLevel = 0;
@@ -717,12 +727,11 @@
         const source = ctx.createMediaStreamSource(stream);
         const processor = ctx.createScriptProcessor(4096, 1, 1);
         const silentGain = ctx.createGain();
-        silentGain.gain.value = 0; // 靜音輸出：強制 iOS WebKit 持續拉取 PCM 樣本且不產生回音
+        silentGain.gain.value = 0;
 
         processor.onaudioprocess = e => {
           if (!this.isRecording) return;
           const input = e.inputBuffer.getChannelData(0);
-          // 必須複製 Float32Array，因為 Safari 會重用底層緩衝區
           const copy = new Float32Array(input.length);
           let sumSq = 0;
           let framePeak = 0;
@@ -760,14 +769,13 @@
         const sampleCount = this.totalInputSamples;
 
         this.cleanupNodes();
-        // 錄音結束立即釋放麥克風並切回揚聲器播放模式，讓下一題語音大聲清晰
+        setSharedMicEnabled(false);
         setSafariAudioSession('playback');
 
         if (sampleCount === 0 || chunks.length === 0) {
           return { ok: false, error: '未收到麥克風聲音資料（0 樣本）', blob: null, durationSec: 0, peakLevel: 0 };
         }
 
-        // 合併 PCM 區塊
         const merged = new Float32Array(sampleCount);
         let offset = 0;
         for (const c of chunks) {
@@ -775,7 +783,6 @@
           offset += c.length;
         }
 
-        // 降採樣至 16kHz 單聲道（檔案輕巧：約 32KB/秒，且 Google Drive 與 iPad 100% 原生播放）
         const targetRate = 16000;
         const downsampled = downsampleBuffer(merged, inputRate, targetRate);
         const wavBuffer = encodePcmToWav(downsampled, targetRate);
@@ -794,6 +801,7 @@
       abort() {
         this.isRecording = false;
         this.cleanupNodes();
+        setSharedMicEnabled(false);
         setSafariAudioSession('playback');
       },
 
@@ -805,10 +813,7 @@
           }
           if (this.sourceNode) this.sourceNode.disconnect();
           if (this.silentGain) this.silentGain.disconnect();
-          if (this.stream) {
-            this.stream.getTracks().forEach(t => t.stop());
-          }
-        } catch (e) { /* 忽略清理錯誤 */ }
+        } catch (e) {}
         this.processorNode = null;
         this.sourceNode = null;
         this.silentGain = null;
@@ -852,13 +857,13 @@
       view.setUint32(4, 36 + dataLength, true);
       writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);          // PCM chunk size
-      view.setUint16(20, 1, true);           // Format = PCM
-      view.setUint16(22, 1, true);           // Channels = 1 (Mono)
-      view.setUint32(24, sampleRate, true);  // SampleRate
-      view.setUint32(28, sampleRate * 2, true); // ByteRate
-      view.setUint16(32, 2, true);           // BlockAlign
-      view.setUint16(34, 16, true);          // BitsPerSample
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
       writeStr(36, 'data');
       view.setUint32(40, dataLength, true);
 
@@ -896,7 +901,7 @@
           osc.start(start);
           osc.stop(start + (durations.len || 0.4) + 0.02);
         });
-      } catch (e) { /* 忽略音效錯誤 */ }
+      } catch (e) {}
     }
 
     const playDingSound = () => playTone([880], { slideTo: 1318.5, len: 0.32 }, 'sine', 0.32);
@@ -941,7 +946,6 @@
       utter.onerror = done;
 
       app.currentUtterance = utter;
-      // iPad Safari 需於 cancel 後稍候 60ms 避免吞掉語音
       setTimeout(() => window.speechSynthesis.speak(utter), 60);
 
       const estimatedMs = Math.max(3500, text.length * 420 + 2200);
@@ -979,7 +983,6 @@
       app.selectedSet = null;
 
       if (!app.masterHubUrl) {
-        // 尚無總控台時提供本機體驗示範老師
         app.isDemoMode = true;
         els.demoBanner.classList.remove('hidden');
         els.teacherLoadStatus.textContent = '單機體驗模式';
@@ -1002,7 +1005,6 @@
         els.teacherLoadStatus.textContent = `共 ${list.length} 位老師`;
         renderTeacherGrid();
 
-        // 若網址帶有 ?teacher=陳老師，自動幫家長選取！
         const params = new URLSearchParams(window.location.search);
         const autoTeacher = params.get('teacher');
         if (autoTeacher) {
@@ -1057,7 +1059,6 @@
       els.teacherConfigError.classList.add('hidden');
       els.teacherConfigContent.classList.add('hidden');
 
-      // 體驗示範模式
       if (app.isDemoMode || !teacher.webAppUrl) {
         app.teacherConfig = {
           students: ['小明', '小華', '小美'],
@@ -1103,7 +1104,6 @@
       const sets = app.teacherConfig.sets || [];
       const students = app.teacherConfig.students || [];
 
-      // 渲染題組卡片
       els.setGrid.innerHTML = '';
       if (sets.length === 0) {
         els.setGrid.innerHTML = `
@@ -1111,7 +1111,6 @@
             ${escapeHtml(app.selectedTeacher.name)} 尚未建立任何題組，請先於管理後台新增並同步。
           </div>`;
       } else {
-        // 決定預設選中的題組
         let defaultSet = sets[0];
         if (autoSetName) {
           const matched = sets.find(s => s.title === autoSetName || s.id === autoSetName);
@@ -1121,7 +1120,6 @@
         renderSetCards();
       }
 
-      // 渲染學生快選按鈕
       if (students.length > 0) {
         els.studentQuickPills.classList.remove('hidden');
         els.studentQuickPills.innerHTML = '';
@@ -1182,8 +1180,28 @@
     }
 
     /* =========================================================================
-     * 測驗啟動：解鎖 iPad AudioContext、檢查麥克風權限、下載並解碼老師錄音
+     * 測驗啟動：同步於點擊手勢內請求麥克風並保留串流（解決 iPad Safari 權限拒絕）
      * ========================================================================= */
+    function formatMicErrorDiagnostic(err) {
+      const errCode = `${err.name || 'Error'}${err.message ? ` (${err.message})` : ''}`;
+      const proto = window.location.protocol;
+      const inIframe = window.self !== window.top;
+      let hint = `錯誤代碼：${errCode}。`;
+
+      if (!window.isSecureContext || proto === 'file:') {
+        hint += ` 偵測到目前協定為「${proto}」，Safari 禁止在非 HTTPS 網站啟用麥克風。`;
+      } else if (inIframe) {
+        hint += ' 偵測到網頁目前在內嵌框架（iframe）中執行，可能未開啟麥克風授權。';
+      } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        hint += ' iPad 系統或目前瀏覽器封鎖了麥克風（若您剛在設定改為允許，請按上方「重新嘗試授權」；若您是從 WhatsApp / LINE / Gmail 點開連結，請改用「Safari」App 開啟）。';
+      } else if (err.name === 'NotFoundError') {
+        hint += ' 系統找不到可用的麥克風輸入裝置。';
+      } else if (err.name === 'NotReadableError' || err.name === 'AbortError') {
+        hint += ' 麥克風目前正被其他 App 佔用中，或音訊通道忙碌。';
+      }
+      return hint;
+    }
+
     async function prepareAndLaunch(isSimMode) {
       if (!app.selectedTeacher || !app.selectedSet) {
         showToast('請先選擇老師與練習題組！');
@@ -1195,7 +1213,30 @@
         return;
       }
 
-      // 1. 在點擊事件內同步解鎖 iPad Safari AudioContext 與語音合成
+      // 【關鍵修復 1】必須在點擊事件的最開頭（任何 await 之前）同步呼叫 getUserMedia！
+      // 在 iPad Safari 中，若先 await AudioContext 或先設 audioSession='playback'，會導致使用者點擊手勢失效而報錯。
+      releaseSharedMicStream();
+      let micPromise = null;
+      if (!isSimMode) {
+        setSafariAudioSession('play-and-record');
+        micPromise = requestBasicMicStream();
+      }
+
+      if (!isSimMode && micPromise) {
+        try {
+          const stream = await micPromise;
+          app.sharedMicStream = stream;
+          // 取得權限後先暫時靜音軌道，待學生按下空白鍵錄音時再開啟，避免重複呼叫 getUserMedia
+          setSharedMicEnabled(false);
+        } catch (err) {
+          console.error('getUserMedia 失敗:', err);
+          els.micModalReason.textContent = formatMicErrorDiagnostic(err);
+          els.micModal.classList.remove('hidden');
+          return;
+        }
+      }
+
+      // 取得麥克風權限後，再初始化 AudioContext 與語音合成
       setSafariAudioSession('playback');
       const ctx = await ensureAudioContextRunning();
       if ('speechSynthesis' in window) {
@@ -1207,20 +1248,7 @@
         } catch (e) {}
       }
 
-      // 2. 若非模擬模式，先預檢麥克風權限並立即釋放（避免壓低第一題揚聲器音量）
-      if (!isSimMode) {
-        try {
-          const testStream = await acquireCleanMicStream();
-          testStream.getTracks().forEach(t => t.stop());
-          setSafariAudioSession('playback');
-        } catch (err) {
-          els.micModalReason.textContent = `無法取得麥克風權限（${err.name || err.message}）。`;
-          els.micModal.classList.remove('hidden');
-          return;
-        }
-      }
-
-      // 3. 寫入本次測驗設定快照
+      // 寫入本次測驗設定快照
       app.studentName = els.inputStudentName.value.trim() || '未命名學生';
       app.quizTitle = app.selectedSet.title || '語音問答';
       app.lang = els.selectLang.value;
@@ -1231,7 +1259,7 @@
       app.questions = validQuestions;
       app.simulationMode = isSimMode;
 
-      // 4. 下載並解碼本題組的老師錄音檔（存入 IndexedDB，確保 iPad 離線與定時提醒 100% 播放）
+      // 下載並解碼本題組的老師錄音檔
       app.decodedTeacherBuffers.clear();
       const audioIds = [...new Set(validQuestions.map(q => q.audioFileId).filter(Boolean))];
       if (audioIds.length > 0 && app.selectedTeacher.webAppUrl) {
@@ -1322,6 +1350,7 @@
       clearAllTimers();
       stopTeacherAudioBuffer();
       window.speechSynthesis && window.speechSynthesis.cancel();
+      setSharedMicEnabled(false);
       setSafariAudioSession('playback');
 
       app.currentIndex = index;
@@ -1350,7 +1379,6 @@
         if (app.state !== STATE.READING) return;
         const ctx = await ensureAudioContextRunning();
 
-        // 優先透過 AudioContext 播放已解碼的老師錄音（完全不受 iPad 定時器自動播放限制）
         if (teacherBuf && ctx) {
           try {
             const src = ctx.createBufferSource();
@@ -1374,14 +1402,12 @@
           }
         }
 
-        // 無老師錄音時改用系統語音朗讀
         speakText(qText, () => {
           if (app.state === STATE.READING) enterWaitingState();
         });
       };
 
       if (isReminder) {
-        // 依需求：定時重覆僅播放柔和提示音後直接重覆題目（無「再聽一次問題」前導語）
         playReminderChime();
         setTimeout(playPrompt, 480);
       } else {
@@ -1422,7 +1448,6 @@
     }
 
     function updateWaveformFromRms(rms) {
-      // 將 RMS 映射至 12 條柱狀高度
       const norm = Math.min(1, rms * 7.5);
       const t = Date.now() / 120;
       els.waveBars.forEach((bar, i) => {
@@ -1443,7 +1468,6 @@
 
       playDingSound();
 
-      // 立即更新視覺讓學生與成人獲得即時反饋
       els.statusCircle.textContent = '🎙️';
       els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-red-950/70 border-4 border-red-500 recording-pulse flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
       els.statusTitle.textContent = '正在錄音中…';
@@ -1454,7 +1478,6 @@
       els.micSignalIndicator.textContent = app.simulationMode ? '🧪 模擬錄音模式' : '🎙️ 啟動麥克風收音中…';
       els.micSignalIndicator.className = 'text-xs font-bold px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-400';
 
-      // 防誤觸冷卻鎖定
       let remainDebounce = app.debounceSec;
       els.debounceCountdown.textContent = remainDebounce;
       els.debounceBadge.classList.remove('hidden');
@@ -1470,7 +1493,6 @@
         }
       }, 1000);
 
-      // 錄音計時與上限自動結束
       app.recTimerId = setInterval(() => {
         if (app.state !== STATE.RECORDING) return;
         app.recElapsedSec += 1;
@@ -1491,12 +1513,12 @@
         return;
       }
 
-      // 稍候 260ms 讓「叮」提示音播放完畢後啟動高相容 WAV 錄音器，避免錄入雜音或衝突
+      // 直接復用已授權的 app.sharedMicStream，無需在 setTimeout 內重新呼叫 getUserMedia
       setTimeout(async () => {
         if (app.state !== STATE.RECORDING) return;
         try {
           let soundDetected = false;
-          await WavRecorder.start((rms, peak) => {
+          await WavRecorder.start(app.sharedMicStream, (rms, peak) => {
             updateWaveformFromRms(rms);
             if (!soundDetected && peak > 0.008) {
               soundDetected = true;
@@ -1509,10 +1531,10 @@
           }
         } catch (err) {
           console.error('WAV 錄音啟動失敗', err);
-          showToast(`麥克風啟動失敗：${err.message}，請再試一次。`, 4000);
+          showToast(`麥克風啟動失敗：${err.name || ''} ${err.message}`, 4500);
           enterWaitingState();
         }
-      }, 260);
+      }, 240);
     }
 
     function stopRecording() {
@@ -1775,7 +1797,6 @@
       enterCompleteView();
     });
 
-    // 隱藏總控台設定（長按 2.5 秒）
     bindLongPress(els.btnHiddenHubSetting, () => {
       els.inputHubUrl.value = app.masterHubUrl;
       els.hubModal.classList.remove('hidden');
@@ -1810,6 +1831,7 @@
     function enterCompleteView() {
       clearAllTimers();
       stopTeacherAudioBuffer();
+      releaseSharedMicStream();
       setSafariAudioSession('playback');
       app.state = STATE.COMPLETE;
       switchView(els.viewComplete);
@@ -1908,6 +1930,7 @@
     els.btnBackHome.addEventListener('click', () => {
       clearAllTimers();
       stopTeacherAudioBuffer();
+      releaseSharedMicStream();
       window.speechSynthesis && window.speechSynthesis.cancel();
       app.results.forEach(r => { if (r.blobUrl) URL.revokeObjectURL(r.blobUrl); });
       app.results = [];
