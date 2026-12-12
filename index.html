@@ -171,7 +171,7 @@
       <button id="btnDirectStartSim" type="button" class="hover:text-zinc-300 underline">
         模擬模式測試
       </button>
-      <button id="btnDirectSwitchManual" type="button" class="hover:text-zinc-300 underline">
+      <button id="btnDirectSwitchManual" type="button" class="hidden hover:text-zinc-300 underline">
         更換老師／題組（返回首頁）
       </button>
     </footer>
@@ -417,7 +417,7 @@
     <div class="pt-4 pb-8 flex flex-col sm:flex-row gap-3">
       <button id="btnPlayAgainDirect" type="button"
         class="hidden flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl py-5 px-8 rounded-3xl shadow-xl transition active:scale-95">
-        🔄 再練一次
+        🔄 重新作答
       </button>
       <button id="btnBackHome" type="button"
         class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl py-5 px-8 rounded-3xl shadow-xl transition active:scale-95">
@@ -473,277 +473,11 @@
       simulationMode: false,
 
       audioCtx: null,
+      micStream: null,
       decodedTeacherBuffers: new Map(),
       activeBufferSource: null,
       currentUtterance: null,
-
-      reminderTimerId: null,
-      reminderRemaining: 0,
-      reminderPaused: false,
-      debounceTimerId: null,
-      isDebouncing: false,
-      recTimerId: null,
-      recElapsedSec: 0,
-      ttsFallbackTimerId: null,
-      simWaveRaf: null
-    };
-
-    const els = {
-      toast: document.getElementById('toast'),
-      toastMessage: document.getElementById('toastMessage'),
-      hubModal: document.getElementById('hubModal'),
-      btnCloseHubModal: document.getElementById('btnCloseHubModal'),
-      inputHubUrl: document.getElementById('inputHubUrl'),
-      btnSaveHubUrl: document.getElementById('btnSaveHubUrl'),
-      btnClearHubUrl: document.getElementById('btnClearHubUrl'),
-      micModal: document.getElementById('micModal'),
-      micModalReason: document.getElementById('micModalReason'),
-      btnRetryMic: document.getElementById('btnRetryMic'),
-      btnStartSimFallback: document.getElementById('btnStartSimFallback'),
-      btnCloseMicModal: document.getElementById('btnCloseMicModal'),
-
-      // Views
-      viewDirectReady: document.getElementById('viewDirectReady'),
-      viewHome: document.getElementById('viewHome'),
-      viewQuiz: document.getElementById('viewQuiz'),
-      viewComplete: document.getElementById('viewComplete'),
-
-      // Direct Ready View
-      directLoadingBox: document.getElementById('directLoadingBox'),
-      directLoadingMsg: document.getElementById('directLoadingMsg'),
-      directErrorBox: document.getElementById('directErrorBox'),
-      directErrorMsg: document.getElementById('directErrorMsg'),
-      btnDirectRetry: document.getElementById('btnDirectRetry'),
-      btnDirectFallbackHome: document.getElementById('btnDirectFallbackHome'),
-      directReadyBox: document.getElementById('directReadyBox'),
-      directQuizTitle: document.getElementById('directQuizTitle'),
-      directStudentDisplay: document.getElementById('directStudentDisplay'),
-      directTeacherDisplay: document.getElementById('directTeacherDisplay'),
-      directCountDisplay: document.getElementById('directCountDisplay'),
-      directStudentInputWrap: document.getElementById('directStudentInputWrap'),
-      directStudentPills: document.getElementById('directStudentPills'),
-      inputDirectMissingStudent: document.getElementById('inputDirectMissingStudent'),
-      btnDirectStart: document.getElementById('btnDirectStart'),
-      btnDirectStartLabel: document.getElementById('btnDirectStartLabel'),
-      directPreloadProgress: document.getElementById('directPreloadProgress'),
-      btnDirectStartSim: document.getElementById('btnDirectStartSim'),
-      btnDirectSwitchManual: document.getElementById('btnDirectSwitchManual'),
-
-      // Home View
-      btnRefreshHub: document.getElementById('btnRefreshHub'),
-      demoBanner: document.getElementById('demoBanner'),
-      btnOpenHubFromBanner: document.getElementById('btnOpenHubFromBanner'),
-      teacherLoadStatus: document.getElementById('teacherLoadStatus'),
-      teacherGrid: document.getElementById('teacherGrid'),
-      step2Container: document.getElementById('step2Container'),
-      teacherConfigLoading: document.getElementById('teacherConfigLoading'),
-      teacherConfigError: document.getElementById('teacherConfigError'),
-      teacherConfigErrorMsg: document.getElementById('teacherConfigErrorMsg'),
-      btnRetryTeacherConfig: document.getElementById('btnRetryTeacherConfig'),
-      teacherConfigContent: document.getElementById('teacherConfigContent'),
-      setGrid: document.getElementById('setGrid'),
-      studentQuickPills: document.getElementById('studentQuickPills'),
-      inputStudentName: document.getElementById('inputStudentName'),
-      btnStartQuiz: document.getElementById('btnStartQuiz'),
-      btnStartQuizLabel: document.getElementById('btnStartQuizLabel'),
-      audioPreloadProgress: document.getElementById('audioPreloadProgress'),
-      btnStartSimDirect: document.getElementById('btnStartSimDirect'),
-      btnHiddenHubSetting: document.getElementById('btnHiddenHubSetting'),
-
-      // Quiz View
-      quizProgressBadge: document.getElementById('quizProgressBadge'),
-      quizStudentName: document.getElementById('quizStudentName'),
-      quizMetaSub: document.getElementById('quizMetaSub'),
-      simModeBadge: document.getElementById('simModeBadge'),
-      quizVoiceBadge: document.getElementById('quizVoiceBadge'),
-      quizCloudBadge: document.getElementById('quizCloudBadge'),
-      btnReplayQ: document.getElementById('btnReplayQ'),
-      btnTogglePause: document.getElementById('btnTogglePause'),
-      btnSkipQ: document.getElementById('btnSkipQ'),
-      btnEndEarly: document.getElementById('btnEndEarly'),
-      statusCircle: document.getElementById('statusCircle'),
-      statusTitle: document.getElementById('statusTitle'),
-      statusSubtext: document.getElementById('statusSubtext'),
-      debounceBadge: document.getElementById('debounceBadge'),
-      debounceCountdown: document.getElementById('debounceCountdown'),
-      recordingVisualizer: document.getElementById('recordingVisualizer'),
-      waveBars: document.querySelectorAll('.wave-bar'),
-      recTimer: document.getElementById('recTimer'),
-      recMaxLabel: document.getElementById('recMaxLabel'),
-      micSignalIndicator: document.getElementById('micSignalIndicator'),
-      currentQuestionText: document.getElementById('currentQuestionText'),
-      btnToggleSimKey: document.getElementById('btnToggleSimKey'),
-      simKeyContainer: document.getElementById('simKeyContainer'),
-      btnSimSpace: document.getElementById('btnSimSpace'),
-
-      // Complete View
-      completeSummary: document.getElementById('completeSummary'),
-      completeUploadIcon: document.getElementById('completeUploadIcon'),
-      completeUploadTitle: document.getElementById('completeUploadTitle'),
-      completeUploadDesc: document.getElementById('completeUploadDesc'),
-      btnRetryAllUploads: document.getElementById('btnRetryAllUploads'),
-      completeRecordingsList: document.getElementById('completeRecordingsList'),
-      btnPlayAgainDirect: document.getElementById('btnPlayAgainDirect'),
-      btnBackHome: document.getElementById('btnBackHome')
-    };
-
-    /* =========================================================================
-     * IndexedDB 老師錄音跨裝置快取（避免重覆下載，確保 iPad Safari 離線穩定播放）
-     * ========================================================================= */
-    const TeacherAudioCacheDB = {
-      dbName: 'SenQuizTeacherAudioCacheV3',
-      storeName: 'audioBlobs',
-      mem: new Map(),
-      async open() {
-        return new Promise((resolve, reject) => {
-          if (!window.indexedDB) return reject(new Error('No IndexedDB'));
-          const req = indexedDB.open(this.dbName, 1);
-          req.onupgradeneeded = e => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(this.storeName)) {
-              db.createObjectStore(this.storeName);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      },
-      async get(fileId) {
-        if (this.mem.has(fileId)) return this.mem.get(fileId);
-        try {
-          const db = await this.open();
-          return await new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readonly');
-            const req = tx.objectStore(this.storeName).get(fileId);
-            req.onsuccess = () => {
-              if (req.result) this.mem.set(fileId, req.result);
-              resolve(req.result || null);
-            };
-            req.onerror = () => reject(req.error);
-          });
-        } catch (e) {
-          return null;
-        }
-      },
-      async save(fileId, blob) {
-        this.mem.set(fileId, blob);
-        try {
-          const db = await this.open();
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite');
-            tx.objectStore(this.storeName).put(blob, fileId);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (e) {}
-      }
-    };
-
-    /* =========================================================================
-     * 基礎工具函式
-     * ========================================================================= */
-    let toastTimer = null;
-    function showToast(msg, ms = 3000) {
-      els.toastMessage.textContent = msg;
-      els.toast.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => els.toast.classList.add('hidden'), ms);
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function safeGetStorage(key) {
-      try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
-    }
-
-    function safeSetStorage(key, val) {
-      try { localStorage.setItem(key, val); } catch (e) {}
-    }
-
-    function formatMMSS(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
-    }
-
-    function getTimestampString() {
-      const d = new Date();
-      const p = n => String(n).padStart(2, '0');
-      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-    }
-
-    function blobToBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const s = String(reader.result || '');
-          const idx = s.indexOf(',');
-          resolve(idx >= 0 ? s.slice(idx + 1) : s);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    }
-
-    function base64ToBlob(b64, mimeType) {
-      const bin = atob(b64);
-      const len = bin.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-      return new Blob([bytes], { type: mimeType || 'audio/wav' });
-    }
-
-    async function postJsonGas(url, payload) {
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      const text = await resp.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        throw new Error('雲端回傳格式錯誤，請確認 Apps Script 已設為「所有人可存取」。');
-      }
-      if (!data.ok) throw new Error(data.error || '雲端處理失敗');
-      return data;
-    }
-
-    function switchView(targetEl) {
-      [els.viewDirectReady, els.viewHome, els.viewQuiz, els.viewComplete].forEach(el => {
-        el.classList.add('hidden');
-      });
-      targetEl.classList.remove('hidden');
-    }
-
-    /* =========================================================================
-     * iPad Safari 音訊通道管理 & 16kHz PCM WAV 錄音引擎
-     * ========================================================================= */
-    function setSafariAudioSession(type) {
-      try {
-        if ('audioSession' in navigator && navigator.audioSession) {
-          navigator.audioSession.type = type; // 'playback' | 'play-and-record'
-        }
-      } catch (e) {}
-    }
-
-    async function ensureAudioContextRunning() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!app.audioCtx || app.audioCtx.state === 'closed') {
-        app.audioCtx = new AudioCtx();
-      }
-      if (app.audioCtx.state !== 'running') {
-        try { await app.audioCtx.resume(); } catch (e) {}
-      }
-      return app.audioCtx;
-    }
-
+// ... existing code ... -->
     function requestBasicMicStream() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         const reason = !window.isSecureContext
@@ -756,11 +490,29 @@
       return navigator.mediaDevices.getUserMedia({ audio: true });
     }
 
+    function setMicTracksEnabled(enabled) {
+      if (!app.micStream) return;
+      app.micStream.getAudioTracks().forEach(t => {
+        t.enabled = enabled;
+      });
+    }
+
+    function releaseMicStream() {
+      if (app.micStream) {
+        app.micStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (e) {}
+        });
+        app.micStream = null;
+      }
+    }
+
     function formatMicErrorDiagnostic(err) {
       const name = (err && err.name) || 'UnknownError';
       const msg = (err && err.message) || '';
+      const inIframe = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+      const envHint = inIframe ? '［偵測到網頁目前嵌入於框架內，若外層未開放麥克風權限請改用新分頁直接開啟網址］' : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        return `權限遭拒（${name}）：Safari 或系統未允許此網頁使用麥克風。請確認不是在 App 內建瀏覽器開啟，並檢查 Safari 網站設定。`;
+        return `權限遭拒（${name}）：Safari 或系統未允許此網頁使用麥克風。請確認在 Safari 本體開啟、網址為 https://，並檢查「設定 → App → Safari → 麥克風」。${envHint}`;
       }
       if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         return `找不到麥克風（${name}）：未偵測到可用的收音裝置。`;
@@ -768,11 +520,12 @@
       if (name === 'NotReadableError' || name === 'TrackStartError') {
         return `麥克風正被其他程式佔用（${name}）：請關閉其他通話或錄音 App 後重試。`;
       }
-      return `${name}：${msg || '無法開啟麥克風，請依照下方檢查項目排解。'}`;
+      return `${name}：${msg || '無法開啟麥克風，請依照下方檢查項目排解。'}${envHint}`;
     }
 
     const WavRecorder = {
       isRecording: false,
+      keepStreamAlive: false,
       stream: null,
       sourceNode: null,
       processorNode: null,
@@ -782,8 +535,9 @@
       peakLevel: 0,
       totalInputSamples: 0,
 
-      async startWithStream(stream, onLevelCallback) {
+      async startWithStream(stream, onLevelCallback, keepStreamAlive = false) {
         this.cleanupNodes();
+        this.keepStreamAlive = keepStreamAlive;
         setSafariAudioSession('play-and-record');
 
         const ctx = await ensureAudioContextRunning();
@@ -800,7 +554,8 @@
         const source = ctx.createMediaStreamSource(stream);
         const processor = ctx.createScriptProcessor(4096, 1, 1);
         const silentGain = ctx.createGain();
-        silentGain.gain.value = 0;
+        // 使用極微弱非零增益（-100dB），避免 Chrome/Safari 音訊引擎將零增益分支最佳化為全靜音
+        silentGain.gain.value = 0.00001;
 
         processor.onaudioprocess = e => {
           if (!this.isRecording) return;
@@ -842,7 +597,6 @@
         const sampleCount = this.totalInputSamples;
 
         this.cleanupNodes();
-        setSafariAudioSession('playback');
 
         if (sampleCount === 0 || chunks.length === 0) {
           return { ok: false, error: '未收到麥克風聲音資料（0 樣本）', blob: null, durationSec: 0, peakLevel: 0 };
@@ -901,7 +655,6 @@
       abort() {
         this.isRecording = false;
         this.cleanupNodes();
-        setSafariAudioSession('playback');
       },
 
       cleanupNodes() {
@@ -912,7 +665,9 @@
           }
           if (this.sourceNode) this.sourceNode.disconnect();
           if (this.silentGain) this.silentGain.disconnect();
-          if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+          if (this.stream && !this.keepStreamAlive) {
+            this.stream.getTracks().forEach(t => t.stop());
+          }
         } catch (e) {}
         this.processorNode = null;
         this.sourceNode = null;
@@ -1020,7 +775,6 @@
       if (!audioBuf || !app.audioCtx) return false;
 
       try {
-        setSafariAudioSession('playback');
         if (app.audioCtx.state === 'suspended') app.audioCtx.resume();
         const src = app.audioCtx.createBufferSource();
         src.buffer = audioBuf;
@@ -1040,7 +794,6 @@
     /** 僅使用粵語（zh-HK）進行語音朗讀 */
     function speakText(text, onEndCallback) {
       clearTimeout(app.ttsFallbackTimerId);
-      setSafariAudioSession('playback');
 
       if (!('speechSynthesis' in window)) {
         if (onEndCallback) setTimeout(onEndCallback, 1200);
@@ -1470,30 +1223,20 @@
         return;
       }
 
-      // 1. 在點擊手勢最開頭同步解鎖 iPad Safari 粵語語音
-      setSafariAudioSession('playback');
-      if ('speechSynthesis' in window) {
-        try {
-          const unlockUtter = new SpeechSynthesisUtterance(' ');
-          unlockUtter.lang = 'zh-HK';
-          unlockUtter.volume = 0.01;
-          window.speechSynthesis.speak(unlockUtter);
-        } catch (e) {}
-      }
-
-      // 2. 同步於同一點擊手勢請求並驗證麥克風權限，取得後立刻釋放軌道並切回 playback，
-      //    確保後續朗讀題目能從 iPad 喇叭清晰發聲
+      // 1. 必須在點擊手勢的最第一個同步動作請求麥克風（不可先設 playback 或 speak，否則 iPad Safari 會拒絕權限）
       WavRecorder.abort();
+      releaseMicStream();
       let micPromise = null;
       if (!isSimMode) {
+        setSafariAudioSession('play-and-record');
         micPromise = requestBasicMicStream();
       }
 
       if (!isSimMode && micPromise) {
         try {
-          const testStream = await micPromise;
-          testStream.getTracks().forEach(t => t.stop());
-          setSafariAudioSession('playback');
+          app.micStream = await micPromise;
+          // 取得授權後先靜音軌道並保留串流，避免後續用藍牙空白鍵觸發錄音時因無觸控手勢而被 Safari 拒絕
+          setMicTracksEnabled(false);
         } catch (err) {
           console.error('getUserMedia 失敗:', err);
           els.micModalReason.textContent = formatMicErrorDiagnostic(err);
@@ -1502,7 +1245,16 @@
         }
       }
 
+      // 2. 解鎖 AudioContext 與 iPad Safari 粵語語音
       await ensureAudioContextRunning();
+      if ('speechSynthesis' in window) {
+        try {
+          const unlockUtter = new SpeechSynthesisUtterance(' ');
+          unlockUtter.lang = 'zh-HK';
+          unlockUtter.volume = 0.01;
+          window.speechSynthesis.speak(unlockUtter);
+        } catch (e) {}
+      }
 
       // 寫入測驗快照
       const rawName = (els.inputStudentName.value || els.inputDirectMissingStudent.value || '').trim();
@@ -1555,7 +1307,7 @@
       clearAllTimers();
       stopTeacherAudioBuffer();
       WavRecorder.abort();
-      setSafariAudioSession('playback');
+      setMicTracksEnabled(false);
 
       app.currentIndex = index;
       app.state = STATE.READING;
@@ -1647,11 +1399,20 @@
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
 
-      // 必須在按鍵／點擊手勢內同步啟動麥克風請求
+      // 若已有保留的已授權麥克風串流則直接啟用，避免藍牙空白鍵按鍵事件無觸控手勢被 Safari 拒絕
       let micPromise = null;
       if (!app.simulationMode) {
         setSafariAudioSession('play-and-record');
-        micPromise = requestBasicMicStream();
+        const hasLiveStream = app.micStream && app.micStream.getAudioTracks().some(t => t.readyState === 'live');
+        if (hasLiveStream) {
+          setMicTracksEnabled(true);
+          micPromise = Promise.resolve(app.micStream);
+        } else {
+          micPromise = requestBasicMicStream().then(s => {
+            app.micStream = s;
+            return s;
+          });
+        }
       }
 
       app.state = STATE.RECORDING;
@@ -1709,13 +1470,72 @@
       }
 
       try {
-        await new Promise(resolve => setTimeout(resolve, 220));
+        await new Promise(resolve => setTimeout(resolve, 180));
         const stream = await micPromise;
         if (app.state !== STATE.RECORDING) {
-          stream.getTracks().forEach(t => t.stop());
-          setSafariAudioSession('playback');
+          setMicTracksEnabled(false);
           return;
         }
+        let soundDetected = false;
+        await WavRecorder.startWithStream(stream, (rms, peak) => {
+          updateWaveformFromRms(rms);
+          if (!soundDetected && peak > 0.005) {
+            soundDetected = true;
+            els.micSignalIndicator.textContent = '🟢 麥克風收音正常';
+            els.micSignalIndicator.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300';
+          }
+        }, true);
+        if (!soundDetected) {
+          els.micSignalIndicator.textContent = '🎙️ 麥克風已就緒，請開始說話';
+        }
+      } catch (err) {
+        console.error('WAV 錄音啟動失敗', err);
+        setMicTracksEnabled(false);
+        showToast(`麥克風啟動失敗：${err.name || ''} ${err.message}`, 4500);
+        enterWaitingState();
+      }
+    }
+
+    function stopRecording() {
+      if (app.state !== STATE.RECORDING) return;
+      clearAllTimers();
+      app.state = STATE.SAVED;
+      app.isDebouncing = false;
+      els.debounceBadge.classList.add('hidden');
+
+      playDongSound();
+
+      const qText = (app.questions[app.currentIndex].text || '').trim() || `第 ${app.currentIndex + 1} 題`;
+
+      if (app.simulationMode) {
+        app.results.push({
+          questionIndex: app.currentIndex + 1,
+          question: qText,
+          blob: null,
+          blobUrl: null,
+          durationSec: Math.max(1, app.recElapsedSec),
+          status: 'simulated',
+          timestamp: getTimestampString(),
+          uploadStatus: 'not_configured',
+          uploadError: ''
+        });
+        onRecordingSaved();
+        return;
+      }
+
+      const wavResult = WavRecorder.stop();
+      setMicTracksEnabled(false);
+      if (!wavResult.ok || !wavResult.blob) {
+        showToast(`⚠️ ${wavResult.error || '錄音異常'}，請重新作答此題。`, 4000);
+        enterWaitingState();
+        return;
+      }
+
+      if (wavResult.peakLevel === 0) {
+        showToast('⚠️ 錄音檔未收到任何聲音（音量為 0），請檢查麥克風是否靜音。', 4500);
+      } else if (wavResult.peakLevel < 0.003) {
+        showToast('⚠️ 錄音音量偏低，請確認麥克風未被遮擋。', 3500);
+      }
         let soundDetected = false;
         await WavRecorder.startWithStream(stream, (rms, peak) => {
           updateWaveformFromRms(rms);
@@ -1896,11 +1716,13 @@
       clearAllTimers();
       stopTeacherAudioBuffer();
       WavRecorder.abort();
-      setSafariAudioSession('playback');
+      releaseMicStream();
       app.state = STATE.COMPLETE;
       switchView(els.viewComplete);
 
+      // 專屬直連網址完成後，隱藏「返回首頁」，只保留「重新作答」按鈕
       els.btnPlayAgainDirect.classList.toggle('hidden', !app.isDirectMode);
+      els.btnBackHome.classList.toggle('hidden', app.isDirectMode);
 
       playCelebrationSound();
       const phrases = getPromptPhrases();
@@ -2148,6 +1970,7 @@
       clearAllTimers();
       stopTeacherAudioBuffer();
       WavRecorder.abort();
+      releaseMicStream();
       if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
