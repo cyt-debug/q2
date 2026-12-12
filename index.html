@@ -999,6 +999,93 @@
       }
       return app.audioCtx;
     }
+
+    /** 播放「叮」提示音（開始錄音） */
+    function playDingSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.32, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.44);
+      } catch (e) {}
+    }
+
+    /** 播放「咚」完成音（結束錄音） */
+    function playDongSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.exponentialRampToValueAtTime(329.63, now + 0.24);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.36, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } catch (e) {}
+    }
+
+    /** 播放柔和提醒音（定時重覆前） */
+    function playReminderChime() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [587.33, 659.25].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.18 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.18);
+          osc.stop(now + idx * 0.18 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    /** 播放完成慶祝音效 */
+    function playCelebrationSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.48);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.5);
+        });
+      } catch (e) {}
+    }
+
     /** 嚴格篩選香港粵語系統語音（明確排除國語／普通話 zh-TW、zh-CN 與易靜音的 Siri 語音） */
     function findHKCantoneseVoice() {
       if (!('speechSynthesis' in window)) return null;
@@ -2186,6 +2273,9 @@
     function beginQuizSession() {
       clearAllTimers();
       cleanupReviewAudioUrls();
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        try { document.activeElement.blur(); } catch (e) {}
+      }
       app.currentIndex = 0;
       app.results = [];
       app.reminderPaused = false;
@@ -2590,26 +2680,26 @@
     }
 
     /* =========================================================================
-     * 單鍵操作（實體空白鍵 / 無障礙大按鈕 / 模擬按鈕）與成人控制區
-     * ========================================================================= */
-    function handleSpaceTrigger() {
-      if (app.state === STATE.READING) return;
-      if (app.state === STATE.WAITING) {
-        startRecording();
-        return;
-      }
-      if (app.state === STATE.RECORDING) {
-        if (app.isDebouncing) return;
-        stopRecording();
-      }
+    function isSpaceKeyEvent(e) {
+      return e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32;
     }
 
     window.addEventListener('keydown', e => {
       if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
-      if (e.code === 'Space' || e.key === ' ') {
+      if (isSpaceKeyEvent(e)) {
         e.preventDefault();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          try { document.activeElement.blur(); } catch (err) {}
+        }
         if (e.repeat) return;
         handleSpaceTrigger();
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
+      if (isSpaceKeyEvent(e)) {
+        e.preventDefault();
       }
     });
 
