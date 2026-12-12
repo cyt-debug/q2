@@ -2680,12 +2680,30 @@
     }
 
     /* =========================================================================
+     * 單鍵操作（實體空白鍵 / 無障礙大按鈕 / 螢幕模擬按鈕）與成人協助控制
+     * ========================================================================= */
+    function handleSpaceTrigger() {
+      if (app.state === STATE.READING || app.state === STATE.SAVED) {
+        // 朗讀題目及儲存過場期間鎖定空白鍵，避免誤觸
+        return;
+      }
+      if (app.state === STATE.WAITING) {
+        startRecording();
+        return;
+      }
+      if (app.state === STATE.RECORDING) {
+        // 防誤觸冷卻時間內忽略連按
+        if (app.isDebouncing) return;
+        stopRecording();
+      }
+    }
+
     function isSpaceKeyEvent(e) {
       return e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32;
     }
 
     window.addEventListener('keydown', e => {
-      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
+      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING && app.state !== STATE.SAVED) return;
       if (isSpaceKeyEvent(e)) {
         e.preventDefault();
         if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
@@ -2697,7 +2715,7 @@
     });
 
     window.addEventListener('keyup', e => {
-      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
+      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING && app.state !== STATE.SAVED) return;
       if (isSpaceKeyEvent(e)) {
         e.preventDefault();
       }
