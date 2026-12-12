@@ -67,19 +67,31 @@
     </div>
   </div>
 
-  <!-- ==================== 隱藏系統設定彈窗（設定學校總控台網址） ==================== -->
+  <!-- ==================== 隱藏系統設定彈窗（修改學校總控台網址需 PIN 0000） ==================== -->
   <div id="hubSettingModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4">
     <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <h2 class="text-xl font-extrabold text-yellow-400">⚙️ 學校總控台連線設定</h2>
+        <h2 class="text-xl font-extrabold text-yellow-400">⚙️ 學校總控台連線設定（需 PIN 碼）</h2>
         <button id="btnCloseHubModal" type="button" class="text-zinc-400 hover:text-white text-2xl font-bold px-2">✕</button>
       </div>
-      <div class="space-y-2">
-        <label for="inputHubModalUrl" class="block text-sm font-bold text-zinc-200">
-          學校總控台 Web App URL（留空即使用單機示範模式）
-        </label>
-        <input id="inputHubModalUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec"
-          class="w-full bg-black border-2 border-zinc-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-sm font-mono text-white outline-none" />
+      <div class="space-y-3">
+        <div>
+          <label for="inputHubModalUrl" class="block text-sm font-bold text-zinc-200 mb-1.5">
+            學校總控台 Web App URL（留空即使用單機示範模式）
+          </label>
+          <input id="inputHubModalUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec"
+            class="w-full bg-black border-2 border-zinc-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-sm font-mono text-white outline-none" />
+        </div>
+        <div>
+          <label for="inputHubModalPin" class="block text-sm font-bold text-amber-300 mb-1.5">
+            🔒 管理員 PIN 碼（預設 0000）
+          </label>
+          <input id="inputHubModalPin" type="password" inputmode="numeric" maxlength="4" placeholder="請輸入 4 位數 PIN 碼"
+            class="w-full bg-black border-2 border-zinc-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-center text-xl font-mono tracking-[0.4em] text-white outline-none" />
+          <p id="hubModalPinError" class="hidden text-xs font-extrabold text-red-400 mt-1">
+            ❌ PIN 碼錯誤，請重新輸入！
+          </p>
+        </div>
         <p class="text-xs text-zinc-400">儲存後會自動儲存在此 iPad，下次開啟將直接讀取全校老師與題組名單。</p>
       </div>
       <div class="flex flex-col sm:flex-row gap-2.5">
@@ -533,7 +545,10 @@
     // =========================================================================
     // 🏫 學校管理員設定區：貼上「學校總控台 Web App URL」後，全校 iPad 免設定自動連線
     // =========================================================================
-    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbzRpFapbp5qgSSb3wCQcSx6vNJR9REGL-EDlMYFoEvyFohfpuW8x6Fk_dIyg9rCI-U4/exec';
+    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbw9bM7ajznZ9vVSibm5RWd_hMhJRTomsx6vF5_WJ_nwUbyvckQmCIoN9gPjbP8J2YZN/exec';
+
+    // 🔒 修改總控台網址時需輸入的 PIN 碼
+    const HUB_SETTING_PIN = '0000';
 
     const STORAGE_KEY_HUB = 'sen_quiz_master_hub_url_v3';
 
@@ -550,7 +565,6 @@
       REVIEW: 'REVIEW'
     };
 
-    // 單機示範資料（尚未連結學校總控台時自動展示跨老師＋科目＋學生派發體驗）
     const DEMO_TEACHERS = [
       {
         teacherId: 'demo_teacher_1',
@@ -643,24 +657,22 @@
       state: STATE.HOME,
       masterHubUrl: '',
       teachers: [],
-      teacherConfigsMap: new Map(), // teacherId -> { students, sets }
-      allStudentsIndex: [],         // [{ name, assignedItems: [{ teacher, set }] }]
+      teacherConfigsMap: new Map(),
+      allStudentsIndex: [],
       activeStudentEntry: null,
       studentSubjectFilter: 'ALL',
       teacherSubjectFilter: 'ALL',
-      entrySource: 'student',       // 'student' | 'manual'
+      entrySource: 'student',
 
       selectedTeacher: null,
       teacherStudents: [],
       teacherSets: [],
       selectedSet: null,
 
-      // 網址直連模式參數
       isDirectMode: false,
       isStudentDirectMode: false,
       directParams: { teacher: '', set: '', student: '' },
 
-      // 答題執行參數
       studentName: '',
       quizTitle: '',
       quizSubject: '',
@@ -674,17 +686,15 @@
       results: [],
       simulationMode: false,
 
-      // 音訊與錄音物件
       audioCtx: null,
       currentUtterance: null,
       unlockUtterance: null,
       speakSeqId: 0,
       currentAudioSource: null,
       currentHtmlAudio: null,
-      teacherAudioBlobs: new Map(), // fileId -> Blob
+      teacherAudioBlobs: new Map(),
       reviewBlobUrls: [],
 
-      // 計時器
       reminderTimerId: null,
       reminderRemaining: 0,
       reminderPaused: false,
@@ -709,6 +719,8 @@
       hubSettingModal: document.getElementById('hubSettingModal'),
       btnCloseHubModal: document.getElementById('btnCloseHubModal'),
       inputHubModalUrl: document.getElementById('inputHubModalUrl'),
+      inputHubModalPin: document.getElementById('inputHubModalPin'),
+      hubModalPinError: document.getElementById('hubModalPinError'),
       btnSaveHubModal: document.getElementById('btnSaveHubModal'),
       btnClearHubModal: document.getElementById('btnClearHubModal'),
       btnHiddenHubSetting: document.getElementById('btnHiddenHubSetting'),
@@ -981,8 +993,7 @@
     function setSafariAudioSession(mode) {
       try {
         if (navigator.audioSession && 'type' in navigator.audioSession) {
-          // 避免使用 'playback'（iPadOS 會封鎖後續麥克風輸入），非錄音時一律切回 'auto'
-          navigator.audioSession.type = mode; // 'auto' | 'play-and-record'
+          navigator.audioSession.type = mode;
         }
       } catch (e) {}
     }
@@ -993,14 +1004,12 @@
       if (!app.audioCtx || app.audioCtx.state === 'closed') {
         app.audioCtx = new AudioCtx();
       }
-      // iPadOS Safari 在麥克風啟動／結束後會進入 'interrupted' 狀態，不能只判斷 'suspended'
       if (app.audioCtx.state !== 'running') {
         app.audioCtx.resume().catch(() => {});
       }
       return app.audioCtx;
     }
 
-    /** 播放「叮」提示音（開始錄音） */
     function playDingSound() {
       const ctx = ensureAudioContext();
       if (!ctx) return;
@@ -1021,7 +1030,6 @@
       } catch (e) {}
     }
 
-    /** 播放「咚」完成音（結束錄音） */
     function playDongSound() {
       const ctx = ensureAudioContext();
       if (!ctx) return;
@@ -1042,7 +1050,6 @@
       } catch (e) {}
     }
 
-    /** 播放柔和提醒音（定時重覆前） */
     function playReminderChime() {
       const ctx = ensureAudioContext();
       if (!ctx) return;
@@ -1064,7 +1071,6 @@
       } catch (e) {}
     }
 
-    /** 播放完成慶祝音效 */
     function playCelebrationSound() {
       const ctx = ensureAudioContext();
       if (!ctx) return;
@@ -1086,7 +1092,6 @@
       } catch (e) {}
     }
 
-    /** 嚴格篩選香港粵語系統語音（明確排除國語／普通話 zh-TW、zh-CN 與易靜音的 Siri 語音） */
     function findHKCantoneseVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
@@ -1110,7 +1115,6 @@
       const hkVoices = voices.filter(isCantonese);
       if (hkVoices.length === 0) return null;
 
-      // 優先選擇本機標準香港粵語 Sinji / Sin-Ji（避開部分 iPadOS WebKit 中無聲的 Siri 或趣味語音）
       const nonSiri = hkVoices.filter(v => !/siri|novelty|bubbles|zarvox|trinoids/i.test(v.name || ''));
       const pool = nonSiri.length > 0 ? nonSiri : hkVoices;
       const localPool = pool.filter(v => v.localService !== false);
@@ -1121,7 +1125,6 @@
         || preferred[0];
     }
 
-    /** 必須在使用者點擊手勢內同步呼叫，解鎖 iPad Safari 非同步朗讀權限 */
     function unlockCantoneseSpeechSync() {
       if (!('speechSynthesis' in window)) return;
       try {
@@ -1168,7 +1171,6 @@
           utter.pitch = 1.0;
           utter.volume = 1.0;
 
-          // 第 1 次嘗試指定香港粵語語音；若重試則不強制 voice 改由 iOS 依 zh-HK 自動派發
           const hkVoice = attempt === 0 ? findHKCantoneseVoice() : null;
           if (hkVoice) {
             utter.voice = hkVoice;
@@ -1203,15 +1205,12 @@
           utter.onerror = ev => {
             if (finished || seq !== app.speakSeqId) return;
             const errCode = (ev && ev.error) || '';
-            if (errCode === 'canceled' || errCode === 'interrupted') {
-              return;
-            }
+            if (errCode === 'canceled' || errCode === 'interrupted') return;
             if (errCode === 'not-allowed') {
               showToast('🔊 請輕觸題目右上角的「朗讀題目」按鈕啟動聲音', 3500);
               finish();
               return;
             }
-            // 若因麥克風剛釋放造成 audio-busy 或語音失敗，自動延遲重試一次
             if (attempt === 0) {
               clearTimeout(startWatchTimer);
               clearTimeout(app.ttsFallbackTimerId);
@@ -1230,7 +1229,6 @@
             return;
           }
 
-          // 若 1.4 秒內 iPadOS 仍未實際開聲且未在朗讀，自動重試一次（免去純等逾時）
           if (attempt === 0) {
             startWatchTimer = setTimeout(() => {
               if (!started && !finished && seq === app.speakSeqId && !window.speechSynthesis.speaking) {
@@ -1245,7 +1243,6 @@
         };
 
         if (needDelayAfterCancel) {
-          // 避開 iPad Safari 同刻呼叫 cancel() + speak() 會把新語音一併取消的系統限制
           setTimeout(dispatchUtterance, 90);
         } else {
           dispatchUtterance();
@@ -1275,7 +1272,6 @@
       }
     }
 
-    /** 使用 Web Audio API 解碼播放老師錄音（確保 iPad 定時提醒也能自動發聲） */
     async function playTeacherBlob(blob, onEndCallback, onFailCallback) {
       stopTeacherAudioBuffer();
       const ctx = ensureAudioContext();
@@ -1308,7 +1304,6 @@
         }
       }
 
-      // 備援：HTML Audio
       try {
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
@@ -1333,7 +1328,7 @@
     }
 
     /* =========================================================================
-     * 16kHz 單聲道 PCM WAV ＋ MediaRecorder 雙引擎錄音器（徹底解決 iPad 無聲）
+     * 16kHz 單聲道 PCM WAV ＋ MediaRecorder 雙引擎錄音器
      * ========================================================================= */
     function encodeFloat32To16kWav(mergedFloat32, inputSampleRate) {
       const outRate = 16000;
@@ -1396,7 +1391,6 @@
         return list.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
       },
 
-      /** 必須在使用者點擊／按鍵的同步呼叫堆疊中優先呼叫，避免 iPad Safari 判定手勢失效 */
       requestMicSync() {
         setSafariAudioSession('play-and-record');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1418,7 +1412,6 @@
         this.peakAmp = 0;
         this.isRecording = true;
 
-        // 引擎 1：Web Audio PCM 直接取樣
         if (ctx) {
           try {
             this.sampleRate = ctx.sampleRate || 48000;
@@ -1427,7 +1420,6 @@
             analyser.fftSize = 64;
             const processor = ctx.createScriptProcessor(4096, 1, 1);
             const silentGain = ctx.createGain();
-            // 使用極微弱非零增益，避免瀏覽器音訊引擎將零增益節點的最佳化輸出清零
             silentGain.gain.value = 0.00001;
 
             processor.onaudioprocess = ev => {
@@ -1459,7 +1451,6 @@
           }
         }
 
-        // 引擎 2：MediaRecorder 同步備援（防範部分 iPadOS 休眠 ScriptProcessor）
         if (typeof MediaRecorder !== 'undefined') {
           try {
             const mime = this.detectBackupMime();
@@ -1479,7 +1470,6 @@
       async stop() {
         this.isRecording = false;
 
-        // 等待備援 MediaRecorder 收尾
         let backupBlob = null;
         if (this.backupRecorder && this.backupRecorder.state !== 'inactive') {
           backupBlob = await new Promise(resolve => {
@@ -1501,7 +1491,6 @@
         this.cleanup();
         setSafariAudioSession('auto');
 
-        // 優先使用 PCM 引擎結果（只要有真實非零取樣）
         const totalSamples = pcmChunks.reduce((sum, c) => sum + c.length, 0);
         if (totalSamples > 100 && peakAmp > 0.0005) {
           const merged = new Float32Array(totalSamples);
@@ -1518,7 +1507,6 @@
           };
         }
 
-        // 若 PCM 取樣為 0 或純靜音，嘗試將備援 MediaRecorder 音檔轉碼為 16kHz WAV
         if (backupBlob && backupBlob.size > 200) {
           const ctx = ensureAudioContext();
           if (ctx) {
@@ -1533,7 +1521,6 @@
                 hasSound: true
               };
             } catch (e) {
-              // 若無法解碼轉 WAV，直接保留備援原檔
               const ext = (this.backupMime || '').includes('webm') ? 'webm' : 'm4a';
               return {
                 blob: backupBlob,
@@ -1545,7 +1532,6 @@
           }
         }
 
-        // 若兩者皆有取樣但聲音極小，仍輸出 WAV 供檢查並標記低音量
         if (totalSamples > 0) {
           const merged = new Float32Array(totalSamples);
           let pos = 0;
@@ -1632,7 +1618,6 @@
         });
       }
 
-      // 彙整全校學生名單與每位學生名下（跨不同老師）的指派題組
       const studentMap = new Map();
       const ensureStudent = rawName => {
         const name = (rawName || '').trim();
@@ -1744,7 +1729,6 @@
       els.studentEmptyState.classList.add('hidden');
       els.studentLaunchControls.classList.remove('hidden');
 
-      // 統計科目按鈕
       const subjectCounts = new Map();
       allItems.forEach(it => {
         const sub = getSetSubjectLabel(it.set);
@@ -2021,9 +2005,7 @@
     });
 
     /* =========================================================================
-     * 專屬直連網址模式：
-     * 1) 鎖定老師 + 題組 + 學生 -> 一鍵開考畫面（viewDirectReady）
-     * 2) 僅鎖定學生（student + direct=1）-> 直接進入該學生的跨老師科目題組清單
+     * 專屬直連網址模式
      * ========================================================================= */
     async function launchDirectModeFlow() {
       app.state = STATE.DIRECT_READY;
@@ -2033,7 +2015,6 @@
       els.directLoadingText.textContent = '正在連線載入專屬練習…';
 
       try {
-        // 模式 2：學生專屬入口（只帶 student，自動載入該生跨老師的所有題組）
         if (app.isStudentDirectMode) {
           els.directLoadingText.textContent = `正在載入「${app.directParams.student}」的所有科目練習…`;
           await fetchAllTeachersAndConfigs();
@@ -2041,7 +2022,6 @@
           return;
         }
 
-        // 模式 1：單一題組一鍵開考
         if (!app.masterHubUrl) {
           app.teachers = JSON.parse(JSON.stringify(DEMO_TEACHERS));
         } else {
@@ -2098,7 +2078,7 @@
     }
 
     /* =========================================================================
-     * 預載老師真人錄音（IndexedDB 快取）與啟動答題（iPad 同步權限解鎖）
+     * 預載老師真人錄音（IndexedDB 快取）與啟動答題
      * ========================================================================= */
     async function preloadTeacherAudioForSet(setObj, teacherObj, progressEl) {
       if (!setObj || !teacherObj || !teacherObj.webAppUrl) return;
@@ -2149,7 +2129,6 @@
         return;
       }
 
-      // 1. 最優先在點擊手勢的同步流程內發起麥克風權限請求（務必在 AudioContext 與 blur 之前）
       let micPromise = null;
       if (!isSimMode) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -2166,7 +2145,7 @@
       } else {
         setSafariAudioSession('auto');
       }
-      // 2. 在同一個點擊手勢內同步解鎖 AudioContext 與香港粵語 SpeechSynthesis，再收起虛擬鍵盤
+
       ensureAudioContext();
       unlockCantoneseSpeechSync();
       if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
@@ -2177,7 +2156,6 @@
       if (!isSimMode && micPromise) {
         try {
           const testStream = await micPromise;
-          // 確認授權成功後立即釋放軌道並切回 auto，讓第 1 題香港粵語可大聲透過揚聲器朗讀
           testStream.getTracks().forEach(t => t.stop());
           setSafariAudioSession('auto');
           micReleaseTime = Date.now();
@@ -2188,7 +2166,6 @@
         }
       }
 
-      // 3. 寫入答題快照
       const rawName = (app.entrySource === 'student' && app.state === STATE.STUDENT_SETS)
         ? app.studentName
         : (els.inputStudentName.value || els.inputDirectMissingStudent.value || app.studentName || '').trim();
@@ -2203,7 +2180,6 @@
       app.questions = validQuestions;
       app.simulationMode = isSimMode;
 
-      // 4. 預載老師錄音並確保釋放測試麥克風後至少經過 380ms，讓 iPadOS CoreAudio 完成切回揚聲器再朗讀第 1 題
       const activeProgressEl = app.state === STATE.DIRECT_READY
         ? els.directPreloadProgress
         : (app.state === STATE.STUDENT_SETS ? els.studentAudioPreloadProgress : els.audioPreloadProgress);
@@ -2214,7 +2190,6 @@
         if (elapsed < 520) {
           await new Promise(r => setTimeout(r, 520 - elapsed));
         }
-        // 釋放麥克風後重新喚醒 AudioContext（解除 iPad Safari 'interrupted' 狀態）
         ensureAudioContext();
       }
 
@@ -2248,7 +2223,7 @@
     els.btnCloseMicModal.addEventListener('click', () => els.micModal.classList.add('hidden'));
 
     /* =========================================================================
-     * 畫面三：學生作答狀態機（朗讀 -> 等待拍按 -> WAV 錄音 -> 儲存與上傳）
+     * 畫面三：學生作答狀態機
      * ========================================================================= */
     function clearAllTimers() {
       clearInterval(app.reminderTimerId);
@@ -2350,7 +2325,6 @@
       };
 
       if (isReminder) {
-        // 定時提醒：柔和提示音後直接重覆題目（不加多餘前導語）
         playReminderChime();
         setTimeout(speakNow, 450);
       } else {
@@ -2399,7 +2373,6 @@
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
 
-      // 最優先在點擊／按鍵手勢內同步發起麥克風請求（先於 playDingSound 與任何 await）
       let micPromise = null;
       if (!app.simulationMode) {
         micPromise = DualWavRecorder.requestMicSync();
@@ -2421,7 +2394,6 @@
       els.micLevelStatus.className = 'text-xs font-bold px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700';
       els.recordingVisualizer.classList.remove('hidden');
 
-      // 防誤觸冷卻倒數
       let remainDebounce = app.debounceSec;
       els.debounceCountdown.textContent = remainDebounce;
       els.debounceBadge.classList.remove('hidden');
@@ -2437,7 +2409,6 @@
         }
       }, 1000);
 
-      // 錄音計時與上限自動停止
       app.recTimerId = setInterval(() => {
         if (app.state !== STATE.RECORDING) return;
         app.recElapsedSec += 1;
@@ -2591,7 +2562,6 @@
       els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
       els.statusSubtext.textContent = '準備進入下一題…';
 
-      // 等待 iPadOS 音訊通道從麥克風穩定切回揚聲器後再播放粵語鼓勵
       setTimeout(() => {
         if (app.state !== STATE.SAVED) return;
         ensureAudioContext();
@@ -2680,11 +2650,10 @@
     }
 
     /* =========================================================================
-     * 單鍵操作（實體空白鍵 / 無障礙大按鈕 / 螢幕模擬按鈕）與成人協助控制
+     * 單鍵操作與成人協助控制
      * ========================================================================= */
     function handleSpaceTrigger() {
       if (app.state === STATE.READING || app.state === STATE.SAVED) {
-        // 朗讀題目及儲存過場期間鎖定空白鍵，避免誤觸
         return;
       }
       if (app.state === STATE.WAITING) {
@@ -2692,7 +2661,6 @@
         return;
       }
       if (app.state === STATE.RECORDING) {
-        // 防誤觸冷卻時間內忽略連按
         if (app.isDebouncing) return;
         stopRecording();
       }
@@ -2739,7 +2707,6 @@
       startQuestion(app.currentIndex, false);
     }, 1500);
 
-    // 題目卡片上的單點「🔊 朗讀題目」按鈕（同步於點擊手勢內直接發聲，確保 iPad 可隨時喚醒粵語朗讀）
     els.btnTapSpeakQ.addEventListener('click', async e => {
       e.preventDefault();
       e.currentTarget.blur();
@@ -2838,8 +2805,6 @@
       app.state = STATE.REVIEW;
       switchView(els.viewReview);
 
-      // 單一題組專屬直連網址：隱藏「返回首頁」，只保留「🔄 重新作答」按鈕
-      // 學生專屬入口直連網址：改為「📚 返回我的題組清單」
       if (app.isDirectMode && !app.isStudentDirectMode) {
         els.btnReturnHome.classList.add('hidden');
       } else if (app.isStudentDirectMode) {
@@ -2961,12 +2926,10 @@
       });
     });
 
-    // 🔄 重新作答（使用同一老師、題組與學生重新開考）
     els.btnRetakeQuiz.addEventListener('click', () => {
       prepareAndLaunch(app.simulationMode);
     });
 
-    // 🏠 返回首頁（學生專屬直連模式則返回該生跨老師題組清單）
     els.btnReturnHome.addEventListener('click', () => {
       clearAllTimers();
       stopTeacherAudioBuffer();
@@ -2984,16 +2947,31 @@
     });
 
     /* =========================================================================
-     * 隱藏系統設定視窗（長按右下角 2 秒開啟）
+     * 隱藏系統設定視窗（長按右下角 2 秒開啟，修改總控台網址需輸入 PIN 0000）
      * ========================================================================= */
     bindLongPress(els.btnHiddenHubSetting, () => {
       els.inputHubModalUrl.value = app.masterHubUrl || '';
+      els.inputHubModalPin.value = '';
+      els.hubModalPinError.classList.add('hidden');
       els.hubSettingModal.classList.remove('hidden');
     }, 2000);
 
     els.btnCloseHubModal.addEventListener('click', () => els.hubSettingModal.classList.add('hidden'));
 
+    function verifyHubModalPin() {
+      const pin = els.inputHubModalPin.value.trim();
+      if (pin !== HUB_SETTING_PIN) {
+        els.hubModalPinError.classList.remove('hidden');
+        els.inputHubModalPin.value = '';
+        els.inputHubModalPin.focus();
+        return false;
+      }
+      els.hubModalPinError.classList.add('hidden');
+      return true;
+    }
+
     els.btnSaveHubModal.addEventListener('click', () => {
+      if (!verifyHubModalPin()) return;
       const val = els.inputHubModalUrl.value.trim();
       app.masterHubUrl = val;
       safeSetStorage(STORAGE_KEY_HUB, val);
@@ -3003,6 +2981,7 @@
     });
 
     els.btnClearHubModal.addEventListener('click', () => {
+      if (!verifyHubModalPin()) return;
       els.inputHubModalUrl.value = '';
       app.masterHubUrl = '';
       safeSetStorage(STORAGE_KEY_HUB, '');
@@ -3015,7 +2994,6 @@
      * 頁面初始化
      * ========================================================================= */
     window.onload = () => {
-      // 預先載入瀏覽器語音清單（iOS / Safari / Chrome 常為非同步載入）
       if ('speechSynthesis' in window) {
         window.speechSynthesis.getVoices();
         window.speechSynthesis.onvoiceschanged = () => {
@@ -3037,13 +3015,11 @@
       const pDirect = params.get('direct') === '1';
 
       if (pTeacher && pSet) {
-        // 單一題組專屬直連（直接進一鍵開考）
         app.isDirectMode = true;
         app.isStudentDirectMode = false;
         app.directParams = { teacher: pTeacher, set: pSet, student: pStudent };
         launchDirectModeFlow();
       } else if (pDirect && pStudent) {
-        // 學生專屬入口直連（直接顯示該生名下所有跨老師與科目題組）
         app.isDirectMode = true;
         app.isStudentDirectMode = true;
         app.directParams = { teacher: '', set: '', student: pStudent };
