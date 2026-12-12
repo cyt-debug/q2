@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>單鍵語音問答平台（學生與家長前台）</title>
+  <title>單鍵語音問答平台 — 學生與家長前台</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* 高對比與無障礙字體設定 */
@@ -22,85 +22,87 @@
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
     }
     .recording-pulse {
-      animation: pulse-ring 1.6s infinite;
+      animation: pulse-ring 1.5s infinite;
     }
 
-    /* 動態波形條過渡 */
+    /* 波形條過渡 */
     .wave-bar {
-      transition: height 0.08s ease-out;
+      transition: height 0.07s ease-out;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-yellow-400 selection:text-black">
 
   <!-- ==================== 頂部通知 Toast（取代 alert） ==================== -->
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-lg w-[92%] bg-yellow-400 text-black font-extrabold text-base sm:text-lg px-5 py-3.5 rounded-2xl shadow-2xl border-2 border-white text-center">
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-lg w-[92%] bg-yellow-400 text-black font-extrabold text-base sm:text-lg px-6 py-4 rounded-2xl shadow-2xl border-2 border-white text-center">
     <span id="toastMessage">通知訊息</span>
   </div>
 
-  <!-- ==================== 麥克風錯誤與排解對話框 ==================== -->
+  <!-- ==================== 麥克風錯誤／模擬模式彈窗 ==================== -->
   <div id="micModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-4 shadow-2xl my-auto">
+    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl my-auto">
       <div class="text-2xl sm:text-3xl font-extrabold text-yellow-400">⚠️ 無法存取麥克風</div>
-      <p id="micModalReason" class="text-white text-base sm:text-lg leading-relaxed bg-black/70 border border-zinc-700 rounded-2xl p-4"></p>
-      <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-xs sm:text-sm text-zinc-300 space-y-1.5">
-        <div class="font-bold text-yellow-400">iPad Safari 常見排解檢查：</div>
-        <div>1. 請確認是在 <span class="text-white font-bold">Safari 本體</span> 開啟（勿於 WhatsApp / LINE / 檔案 App 內直接預覽）。</div>
-        <div>2. 確認網址開頭為 <span class="text-white font-bold">https://</span>（本機檔案無法存取麥克風）。</div>
-        <div>3. 開啟 iPad「設定 → App → Safari → 麥克風」，確認已設為「允許」或「詢問」。</div>
+      <p id="micModalReason" class="text-white text-base sm:text-lg leading-relaxed"></p>
+      <div class="bg-black/60 border border-zinc-700 rounded-2xl p-4 text-xs sm:text-sm text-zinc-300 space-y-1.5">
+        <div class="font-extrabold text-yellow-300">iPad 常見排解檢查：</div>
+        <div>1. 請確認使用 <strong>Safari</strong> 開啟（勿直接在 WhatsApp / LINE / 檔案 App 內建瀏覽器開啟）。</div>
+        <div>2. 確認網址開頭為 <strong>https://</strong>（不可為本機檔案）。</div>
+        <div>3. iPad「設定」→「Safari」→「麥克風」設為「允許」或「詢問」。</div>
       </div>
-      <div class="flex flex-col sm:flex-row gap-3 pt-2">
-        <button id="btnStartSimMode" type="button" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-lg py-4 px-5 rounded-2xl transition active:scale-95">
-          🧪 以模擬模式繼續測試
+      <div class="flex flex-col sm:flex-row gap-3 pt-1">
+        <button id="btnStartSimFromModal" type="button"
+          class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-lg py-4 px-5 rounded-2xl transition active:scale-95">
+          🧪 改以模擬模式開始
         </button>
-        <button id="btnCloseMicModal" type="button" class="sm:w-32 bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-lg py-4 px-5 rounded-2xl transition active:scale-95">
-          關閉
+        <button id="btnCloseMicModal" type="button"
+          class="sm:w-32 bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-base py-4 px-5 rounded-2xl transition active:scale-95">
+          返回
         </button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 學校總控台設定視窗（長按右下角開啟） ==================== -->
+  <!-- ==================== 隱藏系統設定彈窗（設定學校總控台網址） ==================== -->
   <div id="hubSettingModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+    <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
         <h2 class="text-xl font-extrabold text-yellow-400">⚙️ 學校總控台連線設定</h2>
         <button id="btnCloseHubModal" type="button" class="text-zinc-400 hover:text-white text-2xl font-bold px-2">✕</button>
       </div>
       <div class="space-y-2">
         <label for="inputHubModalUrl" class="block text-sm font-bold text-zinc-200">
-          學校總控台 Web App URL（留空則使用單機示範模式）
+          學校總控台 Web App URL（留空即使用單機示範模式）
         </label>
         <input id="inputHubModalUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec"
           class="w-full bg-black border-2 border-zinc-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-sm font-mono text-white outline-none" />
-        <p class="text-xs text-zinc-400">
-          提示：亦可由管理員將網址直接寫入程式碼的 <code class="text-yellow-300">DEFAULT_MASTER_HUB_URL</code>，讓全校 iPad 免設定自動連線。
-        </p>
+        <p class="text-xs text-zinc-400">儲存後會自動儲存在此 iPad，下次開啟將直接讀取全校老師與題組名單。</p>
       </div>
       <div class="flex flex-col sm:flex-row gap-2.5">
-        <button id="btnSaveHubModal" type="button" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold py-3.5 px-5 rounded-2xl text-base transition active:scale-95">
-          💾 儲存並重新連線
+        <button id="btnSaveHubModal" type="button"
+          class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold py-3.5 px-5 rounded-2xl text-base transition active:scale-95">
+          💾 儲存並連線
         </button>
-        <button id="btnClearHubModal" type="button" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-3.5 px-5 rounded-2xl text-sm transition active:scale-95">
-          切換單機示範
+        <button id="btnClearHubModal" type="button"
+          class="sm:w-40 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-300 font-bold py-3.5 px-4 rounded-2xl text-sm transition">
+          切回示範模式
         </button>
       </div>
     </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 畫面一：選擇老師（非專屬網址預設入口）                                  -->
+  <!-- 畫面一：首頁（選擇學生姓名顯示跨老師題組；或輸入姓名改選老師及題組）      -->
   <!-- ===================================================================== -->
-  <section id="viewTeachers" class="flex-1 flex flex-col w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
+  <section id="viewHome" class="flex-1 flex flex-col w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
     <header class="border-b-2 border-zinc-800 pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <span class="inline-block bg-yellow-400 text-black font-extrabold text-xs px-3 py-1 rounded-full mb-2">
           學生與家長專用・單鍵語音問答
         </span>
-        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">請選擇老師</h1>
-        <p class="text-zinc-400 text-base mt-1">點選負責老師的名字，系統會自動載入該老師的練習題組</p>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">請選擇學生姓名</h1>
+        <p class="text-zinc-400 text-base mt-1">點選名單上的學生名字，即可按科目查看不同老師指派的練習題組</p>
       </div>
-      <button id="btnRefreshTeachers" type="button"
+      <button id="btnRefreshHome" type="button"
         class="self-start sm:self-center bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 font-bold text-sm px-4 py-3 rounded-2xl transition active:scale-95">
         🔄 更新名單
       </button>
@@ -108,19 +110,38 @@
 
     <!-- 單機示範提示條（尚未設定總控台時顯示） -->
     <div id="demoBanner" class="hidden bg-amber-950/60 border-2 border-amber-500/80 text-amber-200 rounded-2xl p-4 text-sm font-bold leading-relaxed">
-      💡 目前為「單機示範模式」（尚未連結學校總控台）。您可以先點選「示範老師」體驗完整流程，或長按右下角「⚙️ 系統設定」貼上學校總控台網址。
+      💡 目前為「單機示範模式」（尚未連結學校總控台）。您可以點選下方示範學生體驗跨老師科目題組，或長按右下角「⚙️ 系統設定」貼上學校總控台網址。
     </div>
 
-    <!-- 載入狀態與老師大按鈕網格 -->
-    <div id="teachersLoadingMsg" class="hidden bg-zinc-900 border border-zinc-700 rounded-3xl p-8 text-center text-xl font-bold text-yellow-400">
-      ⏳ 正在讀取老師名單…
+    <!-- 載入狀態與學生名單大按鈕 -->
+    <div id="homeLoadingMsg" class="hidden bg-zinc-900 border border-zinc-700 rounded-3xl p-8 text-center text-xl font-bold text-yellow-400">
+      ⏳ 正在讀取全校學生與題組資料…
     </div>
-    <div id="teacherGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 content-start">
-      <!-- 由 JS 動態產生老師大按鈕 -->
+
+    <div class="space-y-3 flex-1">
+      <div id="studentHomeGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 content-start">
+        <!-- 由 JS 動態產生學生大按鈕 -->
+      </div>
+    </div>
+
+    <!-- 手動輸入學生姓名（需接著選擇老師及題組） -->
+    <div class="bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 sm:p-6 space-y-3">
+      <div>
+        <h2 class="text-lg sm:text-xl font-extrabold text-yellow-400">✏️ 輸入其他學生姓名（自行選擇老師及題組）</h2>
+        <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">若名單中沒有該學生，或想自由挑選特定老師的題組，請輸入姓名後按「下一步」</p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input id="inputManualStudentName" type="text" placeholder="請輸入學生姓名"
+          class="flex-1 bg-black border-2 border-zinc-600 focus:border-yellow-400 rounded-2xl px-4 py-3.5 text-xl font-bold text-white outline-none transition" />
+        <button id="btnManualNext" type="button"
+          class="bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-lg px-6 py-3.5 rounded-2xl shrink-0 transition active:scale-95">
+          下一步：選老師及題組 →
+        </button>
+      </div>
     </div>
 
     <!-- 頁尾：隱藏系統設定長按鍵 -->
-    <footer class="pt-6 border-t border-zinc-900 flex items-center justify-between text-xs text-zinc-500">
+    <footer class="pt-4 border-t border-zinc-900 flex items-center justify-between text-xs text-zinc-500">
       <span>iPad WAV 高相容香港粵語版</span>
       <button id="btnHiddenHubSetting" type="button" title="長按 2 秒設定學校總控台網址"
         class="relative overflow-hidden px-3.5 py-2 rounded-xl border border-zinc-700 bg-zinc-900/70 text-zinc-300 hover:text-white select-none">
@@ -131,12 +152,102 @@
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 畫面二：選擇練習題組與學生姓名                                          -->
+  <!-- 畫面一 B：學生專屬題組清單（顯示該生跨老師的待練習題組＋科目篩選）         -->
+  <!-- ===================================================================== -->
+  <section id="viewStudentSets" class="hidden flex-1 flex flex-col w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
+    <header class="border-b-2 border-zinc-800 pb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="text-sm font-bold text-yellow-400 mb-1">學生專屬練習清單（整合各老師題組）</div>
+        <h1 id="studentSetsTitle" class="text-3xl sm:text-4xl font-extrabold text-white">小明</h1>
+        <p id="studentSetsSubtitle" class="text-zinc-400 text-sm mt-1">請先按科目篩選，再點選要練習的題組</p>
+      </div>
+      <button id="btnBackToHomeFromStudent" type="button"
+        class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white font-bold text-base px-5 py-3 rounded-2xl transition active:scale-95">
+        ← 換其他學生
+      </button>
+    </header>
+
+    <!-- 科目篩選大按鈕列 -->
+    <div id="studentSubjectSection" class="space-y-2.5">
+      <div class="text-base font-extrabold text-yellow-400">📂 1. 選擇科目</div>
+      <div id="studentSubjectFilters" class="flex flex-wrap gap-2.5"></div>
+    </div>
+
+    <!-- 該生名下的題組清單 -->
+    <div class="space-y-3 flex-1">
+      <div class="text-base font-extrabold text-yellow-400">📚 2. 選擇練習題組</div>
+      <div id="studentAssignedSetGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+      <!-- 若該生尚未派發任何題組時的引導提示 -->
+      <div id="studentEmptyState" class="hidden bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-8 text-center space-y-4">
+        <div class="text-4xl">📭</div>
+        <div class="text-xl font-extrabold text-white">目前尚未在名單中指派專屬題組給這位學生</div>
+        <p class="text-sm text-zinc-400">您可以先點下方按鈕，自行選擇老師與題組進行練習。</p>
+        <button id="btnEmptyBrowseTeachers" type="button"
+          class="bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-lg px-6 py-3.5 rounded-2xl transition active:scale-95">
+          👩‍🏫 選擇老師及題組進行練習
+        </button>
+      </div>
+    </div>
+
+    <!-- 音訊預載進度條 -->
+    <div id="studentAudioPreloadProgress" class="hidden bg-sky-950/70 border border-sky-700 text-sky-200 rounded-2xl p-4 text-center font-bold text-base">
+      ⏳ 正在下載老師真人錄音…
+    </div>
+
+    <!-- 啟動按鈕 -->
+    <div id="studentLaunchControls" class="space-y-3 pt-2 pb-6">
+      <button id="btnStartStudentQuiz" type="button"
+        class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl sm:text-3xl py-6 px-8 rounded-3xl shadow-2xl transition active:scale-[0.98] flex items-center justify-center gap-3">
+        <span>🚀</span>
+        <span>開始測驗（香港粵語・單鍵作答）</span>
+      </button>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btnStartStudentSim" type="button"
+          class="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-sm py-3.5 px-5 rounded-2xl transition">
+          🧪 以模擬模式開始（免麥克風）
+        </button>
+        <button id="btnStudentBrowseTeachers" type="button"
+          class="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sky-300 font-bold text-sm py-3.5 px-5 rounded-2xl transition">
+          👩‍🏫 瀏覽其他老師的所有題組
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 畫面二 A：選擇老師（輸入學生姓名時進入此步驟）                           -->
+  <!-- ===================================================================== -->
+  <section id="viewTeachers" class="hidden flex-1 flex flex-col w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
+    <header class="border-b-2 border-zinc-800 pb-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span id="manualStudentBadge" class="inline-block bg-sky-500 text-black font-extrabold text-xs px-3 py-1 rounded-full mb-2">
+          學生：未命名
+        </span>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">步驟一：請選擇老師</h1>
+        <p class="text-zinc-400 text-base mt-1">點選負責老師的名字，接著選擇該老師的練習題組</p>
+      </div>
+      <button id="btnBackToHomeFromTeachers" type="button"
+        class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white font-bold text-base px-5 py-3 rounded-2xl transition active:scale-95">
+        ← 返回首頁
+      </button>
+    </header>
+
+    <div id="teachersLoadingMsg" class="hidden bg-zinc-900 border border-zinc-700 rounded-3xl p-8 text-center text-xl font-bold text-yellow-400">
+      ⏳ 正在讀取老師名單…
+    </div>
+    <div id="teacherGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 content-start">
+      <!-- 由 JS 動態產生老師大按鈕 -->
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 畫面二 B：選擇練習題組與學生姓名（附科目篩選）                            -->
   <!-- ===================================================================== -->
   <section id="viewSelectSet" class="hidden flex-1 flex flex-col w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
     <header class="border-b-2 border-zinc-800 pb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div class="text-sm font-bold text-yellow-400 mb-1">步驟二：選擇題組與學生</div>
+        <div class="text-sm font-bold text-yellow-400 mb-1">步驟二：選擇科目、題組並確認學生姓名</div>
         <h1 id="selectedTeacherTitle" class="text-3xl sm:text-4xl font-extrabold text-white">陳老師</h1>
       </div>
       <button id="btnBackToTeachers" type="button"
@@ -150,6 +261,12 @@
     </div>
 
     <div id="setSelectionContent" class="space-y-6 flex-1">
+      <!-- 科目篩選列 -->
+      <div id="teacherSubjectSection" class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-yellow-400">📂 依科目篩選</h2>
+        <div id="teacherSubjectFilters" class="flex flex-wrap gap-2"></div>
+      </div>
+
       <!-- 練習題組清單 -->
       <div class="space-y-3">
         <h2 class="text-xl font-extrabold text-yellow-400">📚 1. 選擇練習題組</h2>
@@ -160,18 +277,18 @@
 
       <!-- 學生姓名選擇／輸入 -->
       <div class="bg-zinc-900 border border-zinc-700 rounded-3xl p-5 sm:p-6 space-y-4">
-        <h2 class="text-xl font-extrabold text-yellow-400">👦👧 2. 選擇或輸入學生姓名</h2>
+        <h2 class="text-xl font-extrabold text-yellow-400">👦👧 2. 確認學生姓名</h2>
         <div id="studentQuickPills" class="flex flex-wrap gap-2.5"></div>
         <input id="inputStudentName" type="text" placeholder="請點選上方名單，或輸入學生姓名"
           class="w-full bg-black border-2 border-zinc-600 focus:border-yellow-400 rounded-2xl px-4 py-3.5 text-xl font-bold text-white outline-none transition" />
       </div>
 
-      <!-- 音訊預載進度條 -->
+      <!-- 老師錄音預載進度條 -->
       <div id="audioPreloadProgress" class="hidden bg-sky-950/70 border border-sky-700 text-sky-200 rounded-2xl p-4 text-center font-bold text-base">
         ⏳ 正在下載老師真人錄音…
       </div>
 
-      <!-- 啟動按鈕 -->
+      <!-- 啟動測驗大按鈕 -->
       <div class="space-y-3 pt-2 pb-6">
         <button id="btnStartQuiz" type="button"
           class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl sm:text-3xl py-6 px-8 rounded-3xl shadow-2xl transition active:scale-[0.98] flex items-center justify-center gap-3">
@@ -179,75 +296,75 @@
           <span>開始測驗（香港粵語・單鍵作答）</span>
         </button>
         <button id="btnStartSimDirect" type="button"
-          class="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-base py-3.5 px-6 rounded-2xl transition active:scale-[0.98]">
-          🧪 以模擬模式開始（免麥克風，僅測試語音與流程）
+          class="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-base py-3.5 px-6 rounded-2xl transition">
+          🧪 以模擬模式開始（免麥克風，僅測試流程與語音）
         </button>
       </div>
     </div>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 畫面二 B：家長／學生專屬直連網址「一鍵開考」極簡畫面                    -->
+  <!-- 畫面二 C：單一題組專屬直連一鍵開考畫面（預先鎖定老師、題組與學生姓名）    -->
   <!-- ===================================================================== -->
-  <section id="viewDirectReady" class="hidden flex-1 flex flex-col items-center justify-center w-full max-w-3xl mx-auto p-6 sm:p-10 text-center space-y-7">
-    <div id="directLoadingBox" class="w-full bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-10 space-y-4">
-      <div class="text-6xl animate-bounce">🎧</div>
-      <div id="directLoadingText" class="text-2xl sm:text-3xl font-extrabold text-yellow-400">正在載入專屬練習…</div>
-      <p class="text-zinc-400 text-base">請稍候片刻，系統正在準備題目與語音</p>
+  <section id="viewDirectReady" class="hidden flex-1 flex flex-col items-center justify-center w-full max-w-2xl mx-auto p-6 sm:p-10 text-center space-y-8">
+    <!-- 載入中 -->
+    <div id="directLoadingBox" class="bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-10 w-full space-y-4">
+      <div class="text-5xl animate-bounce">⏳</div>
+      <div id="directLoadingText" class="text-2xl font-extrabold text-yellow-400">正在連線載入專屬練習…</div>
     </div>
 
-    <div id="directReadyBox" class="hidden w-full space-y-7">
-      <div class="space-y-3">
-        <span class="inline-block bg-emerald-950 text-emerald-300 border border-emerald-700 font-extrabold text-sm px-4 py-1.5 rounded-full">
-          ✅ 專屬練習已準備好
+    <!-- 就緒畫面：超大「開始測驗」按鈕 -->
+    <div id="directReadyBox" class="hidden w-full space-y-6">
+      <div class="bg-zinc-900 border-2 border-yellow-400/80 rounded-3xl p-6 sm:p-8 space-y-3 shadow-2xl">
+        <span class="inline-block bg-yellow-400 text-black font-extrabold text-xs px-3 py-1 rounded-full">
+          專屬練習已就緒
         </span>
-        <h1 id="directStudentTitle" class="text-4xl sm:text-5xl font-extrabold text-yellow-400 tracking-tight">小明</h1>
-        <div id="directQuizMeta" class="text-xl sm:text-2xl font-bold text-white">生活問答練習（3 題）</div>
-        <div id="directTeacherMeta" class="text-base text-zinc-400 font-semibold">指導老師：陳老師</div>
+        <h1 id="directStudentTitle" class="text-4xl sm:text-5xl font-extrabold text-white tracking-tight">小明</h1>
+        <div id="directQuizMeta" class="text-xl sm:text-2xl font-bold text-yellow-400">生活問答練習</div>
+        <div id="directTeacherMeta" class="text-sm sm:text-base text-zinc-400 font-semibold">指導老師：陳老師</div>
       </div>
 
-      <!-- 若直連網址未帶學生姓名時才顯示輸入框 -->
-      <div id="directMissingStudentBox" class="hidden bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 text-left space-y-3">
-        <label for="inputDirectMissingStudent" class="block text-base font-extrabold text-yellow-400">請輸入學生姓名：</label>
+      <!-- 若直連網址未填學生姓名時才顯示的補填區 -->
+      <div id="directMissingStudentBox" class="hidden bg-zinc-900 border border-zinc-700 rounded-3xl p-5 text-left space-y-3">
+        <div class="text-base font-extrabold text-yellow-400">👦👧 請選擇或輸入學生姓名</div>
         <div id="directStudentPills" class="flex flex-wrap gap-2"></div>
         <input id="inputDirectMissingStudent" type="text" placeholder="請輸入學生姓名"
           class="w-full bg-black border-2 border-zinc-600 focus:border-yellow-400 rounded-2xl px-4 py-3 text-xl font-bold text-white outline-none" />
       </div>
 
       <div id="directPreloadProgress" class="hidden bg-sky-950/70 border border-sky-700 text-sky-200 rounded-2xl p-4 font-bold text-base">
-        ⏳ 正在載入老師真人語音…
+        ⏳ 正在下載老師真人錄音…
       </div>
 
-      <div class="space-y-4 pt-2">
-        <button id="btnDirectStartQuiz" type="button"
-          class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-3xl sm:text-4xl py-8 px-8 rounded-3xl shadow-2xl border-4 border-white/80 transition active:scale-[0.98] flex items-center justify-center gap-4">
-          <span>▶️</span>
-          <span>開始測驗</span>
-        </button>
-        <p class="text-zinc-400 text-sm sm:text-base">
-          點按上方黃色大按鈕即可啟動語音朗讀與錄音，之後只需拍按空白鍵作答
-        </p>
-        <button id="btnDirectSimStart" type="button"
-          class="text-xs text-zinc-500 hover:text-zinc-300 underline pt-2">
-          以模擬模式測試（免麥克風）
-        </button>
-      </div>
+      <button id="btnDirectStartQuiz" type="button"
+        class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-3xl sm:text-4xl py-8 px-8 rounded-3xl shadow-2xl border-4 border-white transition active:scale-[0.97] flex items-center justify-center gap-4">
+        <span>▶️</span>
+        <span>開始測驗</span>
+      </button>
+
+      <button id="btnDirectSimStart" type="button"
+        class="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 font-bold text-sm py-3 px-5 rounded-2xl transition">
+        🧪 以模擬模式測試（免麥克風）
+      </button>
     </div>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 畫面三：學生單鍵作答頁（極簡高對比、防誤觸）                            -->
+  <!-- 畫面三：學生單鍵作答頁（極簡高對比、防誤觸、香港粵語朗讀、WAV 錄音）      -->
   <!-- ===================================================================== -->
   <section id="viewQuiz" class="hidden flex-1 flex flex-col justify-between w-full max-w-5xl mx-auto p-4 sm:p-8 select-none">
-    <!-- 頂部資訊列（給在旁協助的成人看） -->
+    <!-- 頂部協助成人狀態列 -->
     <header class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-zinc-800 pb-4">
       <div class="flex flex-wrap items-center gap-2.5">
-        <span id="quizProgressBadge" class="bg-yellow-400 text-black font-extrabold text-xl sm:text-2xl px-4 py-1.5 rounded-2xl">
+        <span id="quizProgressBadge" class="bg-yellow-400 text-black font-extrabold text-lg sm:text-2xl px-4 py-1.5 rounded-2xl">
           第 1 / 3 題
         </span>
         <div class="flex flex-col">
           <span id="quizStudentName" class="text-white font-extrabold text-lg sm:text-2xl leading-tight">小明</span>
-          <span id="quizTitleDisplay" class="text-zinc-400 font-semibold text-xs sm:text-sm">生活問答練習</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="quizSubjectBadge" class="hidden bg-sky-950 text-sky-300 border border-sky-700 text-xs font-extrabold px-2 py-0.5 rounded-md">科目</span>
+            <span id="quizTitleDisplay" class="text-zinc-400 font-semibold text-xs sm:text-sm">生活問答練習</span>
+          </div>
         </div>
         <span id="simModeBadge" class="hidden bg-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full">
           模擬模式
@@ -255,12 +372,12 @@
         <span id="quizVoiceBadge" class="bg-zinc-800 text-zinc-300 text-xs font-bold px-3 py-1 rounded-full border border-zinc-700">
           🤖 香港粵語語音
         </span>
-        <span id="quizCloudBadge" class="hidden bg-sky-900/70 text-sky-300 text-xs font-bold px-3 py-1 rounded-full border border-sky-700">
-          ☁️ 雲端待命
+        <span id="quizCloudBadge" class="hidden bg-sky-950 text-sky-300 text-xs font-bold px-3 py-1 rounded-full border border-sky-700">
+          ☁️ 雲端就緒
         </span>
       </div>
 
-      <!-- 成人協助按鈕區（需長按 1.5 秒觸發，防學生誤觸） -->
+      <!-- 成人協助按鈕區（重播、跳題、結束皆需長按 1.5 秒防誤觸） -->
       <div class="flex flex-wrap items-center gap-2">
         <button id="btnReplayQ" type="button" title="長按 1.5 秒重播題目"
           class="relative overflow-hidden bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl border border-zinc-700 select-none">
@@ -274,9 +391,9 @@
         <button id="btnSkipQ" type="button" title="長按 1.5 秒跳過此題"
           class="relative overflow-hidden bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl border border-zinc-700 select-none">
           <span class="hold-fill absolute inset-y-0 left-0 w-0 bg-amber-500/40 pointer-events-none"></span>
-          <span class="relative z-10">⏭️ 跳過 (長按)</span>
+          <span class="relative z-10">⏭️ 跳題 (長按)</span>
         </button>
-        <button id="btnEndEarly" type="button" title="長按 1.5 秒提前結束"
+        <button id="btnEndEarly" type="button" title="長按 1.5 秒結束測驗"
           class="relative overflow-hidden bg-zinc-900 hover:bg-red-900/60 text-red-400 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl border border-red-900/60 select-none">
           <span class="hold-fill absolute inset-y-0 left-0 w-0 bg-red-500/50 pointer-events-none"></span>
           <span class="relative z-10">⏹️ 結束 (長按)</span>
@@ -284,13 +401,18 @@
       </div>
     </header>
 
-    <!-- 中央狀態與題目區 -->
-    <main class="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-5">
+    <!-- 裝置未安裝香港粵語語音時的協助提示 -->
+    <div id="cantoneseHintBanner" class="hidden mt-3 bg-amber-950/70 border border-amber-500 text-amber-200 text-xs sm:text-sm font-bold rounded-2xl px-4 py-2.5 text-center">
+      ⚠️ 此裝置尚未安裝「香港粵語」系統語音（請於 iPad 設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文（香港）下載 Sinji 語音，或於後台錄製老師真人語音）。
+    </div>
+
+    <!-- 中央大圖示、狀態與題目卡片 -->
+    <main class="flex-1 flex flex-col items-center justify-center text-center py-5 space-y-5">
       <div id="statusCircle" class="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-yellow-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all">
         🔊
       </div>
 
-      <div class="space-y-2">
+      <div class="space-y-1.5">
         <h2 id="statusTitle" class="text-3xl sm:text-5xl font-extrabold text-yellow-400 tracking-wide">
           正在朗讀題目…
         </h2>
@@ -299,17 +421,14 @@
         </p>
       </div>
 
-      <!-- 防誤觸鎖定提示 -->
-      <div id="debounceBadge" class="hidden bg-amber-500/20 border-2 border-amber-400 text-amber-300 font-bold text-base sm:text-xl px-5 py-2 rounded-full">
+      <!-- 防誤觸冷卻提示 -->
+      <div id="debounceBadge" class="hidden bg-amber-500/20 border-2 border-amber-400 text-amber-300 font-bold text-base sm:text-xl px-6 py-2 rounded-full">
         🔒 防誤觸鎖定中（<span id="debounceCountdown">2</span> 秒後可按空白鍵結束）
       </div>
 
-      <!-- 即時音量波形與錄音計時器 -->
+      <!-- 錄音即時波形與收音品質指示 -->
       <div id="recordingVisualizer" class="hidden flex flex-col items-center space-y-3 w-full max-w-md">
-        <div id="micSignalIndicator" class="text-xs font-bold px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-400">
-          🎙️ 等待聲音輸入…
-        </div>
-        <div class="flex items-end justify-center gap-2 h-16 w-full px-4">
+        <div id="waveContainer" class="flex items-end justify-center gap-2 h-16 w-full px-4">
           <div class="wave-bar w-3 bg-red-500 rounded-full h-3"></div>
           <div class="wave-bar w-3 bg-red-500 rounded-full h-3"></div>
           <div class="wave-bar w-3 bg-red-500 rounded-full h-3"></div>
@@ -323,22 +442,27 @@
           <div class="wave-bar w-3 bg-red-500 rounded-full h-3"></div>
           <div class="wave-bar w-3 bg-red-500 rounded-full h-3"></div>
         </div>
-        <div class="text-2xl font-mono font-extrabold text-red-400">
-          ● 錄音中 <span id="recTimer">00:00</span> / <span id="recMaxLabel">01:00</span>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <span class="text-2xl font-mono font-extrabold text-red-400">
+            ● <span id="recTimer">00:00</span> / <span id="recMaxLabel">01:00</span>
+          </span>
+          <span id="micLevelStatus" class="text-xs font-bold px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+            🎙️ 等待語音輸入…
+          </span>
         </div>
       </div>
 
-      <!-- 當前題目文字卡片 -->
-      <div class="w-full max-w-3xl bg-zinc-900/90 border-2 border-zinc-700 rounded-3xl p-5 sm:p-8 mt-2">
+      <!-- 題目文字卡片（給協助成人一眼掌握任務） -->
+      <div class="w-full max-w-3xl bg-zinc-900/90 border-2 border-zinc-700 rounded-3xl p-6 sm:p-8">
         <div class="text-xs sm:text-sm font-bold text-zinc-400 mb-2 uppercase tracking-widest">當前題目</div>
         <p id="currentQuestionText" class="text-2xl sm:text-4xl font-extrabold text-white leading-snug">
-          —
+          題目載入中…
         </p>
       </div>
     </main>
 
-    <!-- 底部：無外接鍵盤時用的超大「空白鍵模擬按鈕」 -->
-    <footer class="pt-4 border-t border-zinc-800 space-y-2.5">
+    <!-- 底部空白鍵模擬按鈕 -->
+    <footer class="pt-3 border-t border-zinc-800 space-y-2.5">
       <div class="flex justify-center">
         <button id="btnToggleSimKey" type="button" class="text-xs text-zinc-500 hover:text-zinc-300 underline">
           隱藏／顯示「空白鍵模擬按鈕」
@@ -347,45 +471,45 @@
       <div id="simKeyContainer">
         <button id="btnSimSpace" type="button"
           class="w-full bg-zinc-800 hover:bg-zinc-700 active:bg-yellow-400 active:text-black border-4 border-yellow-400/80 text-yellow-400 font-extrabold text-2xl sm:text-3xl py-6 rounded-3xl shadow-lg transition select-none">
-          ⬜ 拍按這裡（空白鍵模擬按鈕）
+          ⬜ 拍按這裡（空白鍵）
         </button>
       </div>
     </footer>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 畫面四：測驗完成與錄音檢視頁                                            -->
+  <!-- 畫面四：完成頁（錄音檢視、雲端歸檔狀態、重新作答）                        -->
   <!-- ===================================================================== -->
   <section id="viewReview" class="hidden flex-1 w-full max-w-4xl mx-auto p-5 sm:p-8 space-y-6">
     <header class="text-center space-y-3 py-4 border-b-2 border-zinc-800">
       <div class="text-6xl">🎉</div>
-      <h1 class="text-3xl sm:text-4xl font-extrabold text-yellow-400">測驗完成，做得好！</h1>
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-yellow-400">完成晒啦，你好叻呀！</h1>
       <p id="reviewSummary" class="text-lg sm:text-xl text-zinc-300 font-semibold"></p>
     </header>
 
-    <!-- 雲端回傳狀態卡 -->
-    <div id="reviewCloudBar" class="bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+    <!-- 雲端同步狀態提示條 -->
+    <div id="reviewCloudBox" class="bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="space-y-1">
-        <div class="font-extrabold text-lg text-yellow-400">☁️ 錄音自動傳送狀態</div>
-        <div id="reviewCloudStatusText" class="text-sm sm:text-base text-zinc-200"></div>
+        <div class="font-extrabold text-lg text-yellow-400">☁️ 錄音傳送狀態</div>
+        <div id="reviewCloudStatus" class="text-sm text-zinc-300">正在檢查上傳狀態…</div>
       </div>
       <button id="btnRetryAllUploads" type="button"
-        class="hidden bg-sky-500 hover:bg-sky-400 text-black font-extrabold px-5 py-3 rounded-2xl text-base transition active:scale-95 shrink-0">
-        ☁️ 重新傳送未完成錄音
+        class="hidden bg-sky-500 hover:bg-sky-400 text-black font-extrabold px-5 py-3 rounded-2xl text-sm shrink-0 transition active:scale-95">
+        ☁️ 補傳未完成錄音
       </button>
     </div>
 
-    <!-- 各題錄音試聽清單 -->
+    <!-- 每題錄音試聽清單 -->
     <div id="recordingsList" class="space-y-4"></div>
 
-    <!-- 完成後操作按鈕（專屬直連模式僅保留「重新作答」，隱藏「返回首頁」） -->
+    <!-- 底部操作按鈕（專屬單題直連網址時會自動隱藏「返回首頁」，僅保留「重新作答」） -->
     <div class="pt-4 pb-10 flex flex-col sm:flex-row justify-center gap-4">
-      <button id="btnRedoQuiz" type="button"
-        class="w-full sm:w-auto bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl py-5 px-12 rounded-3xl shadow-xl transition active:scale-95">
+      <button id="btnRetakeQuiz" type="button"
+        class="flex-1 sm:flex-none bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl py-5 px-10 rounded-3xl shadow-xl transition active:scale-95">
         🔄 重新作答
       </button>
       <button id="btnReturnHome" type="button"
-        class="w-full sm:w-auto bg-zinc-800 hover:bg-zinc-700 border-2 border-zinc-600 text-white font-extrabold text-2xl py-5 px-10 rounded-3xl transition active:scale-95">
+        class="flex-1 sm:flex-none bg-zinc-800 hover:bg-zinc-700 border-2 border-zinc-600 text-white font-extrabold text-xl py-5 px-10 rounded-3xl transition active:scale-95">
         🏠 返回首頁
       </button>
     </div>
@@ -396,13 +520,15 @@
   <!-- ===================================================================== -->
   <script>
     // =========================================================================
-    // 🏫 學校管理員設定區：貼上「學校總控台 Web App URL」後，全校 iPad 開啟即免設定連線
+    // 🏫 學校管理員設定區：貼上「學校總控台 Web App URL」後，全校 iPad 免設定自動連線
     // =========================================================================
-    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbw54wfto-6PQICSBDb_tuNgsJ5uI3l63Q8wt7H7DavE2c92oQ0lvcoqBcvorJYM-050yQ/exec';
+    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbzlaxZuKLeaUPcHxNzMZ7Kp6okzzJhBPbzIQLoKhK5WVtdCTQxyhvHQhZ_VllnmxlLXsQ/exec';
 
     const STORAGE_KEY_HUB = 'sen_quiz_master_hub_url_v3';
 
     const STATE = {
+      HOME: 'HOME',
+      STUDENT_SETS: 'STUDENT_SETS',
       TEACHERS: 'TEACHERS',
       SELECT_SET: 'SELECT_SET',
       DIRECT_READY: 'DIRECT_READY',
@@ -413,51 +539,106 @@
       REVIEW: 'REVIEW'
     };
 
-    // 單機示範資料（尚未連結學校總控台時自動提供體驗）
-    const DEMO_TEACHER = {
-      teacherId: 'demo_teacher',
-      name: '示範老師（單機體驗）',
-      group: '體驗班',
-      webAppUrl: '',
-      enabled: true,
-      isDemo: true
-    };
+    // 單機示範資料（尚未連結學校總控台時自動展示跨老師＋科目＋學生派發體驗）
+    const DEMO_TEACHERS = [
+      {
+        teacherId: 'demo_teacher_1',
+        name: '陳老師（示範）',
+        group: '常識及生活技能',
+        webAppUrl: '',
+        enabled: true,
+        isDemo: true
+      },
+      {
+        teacherId: 'demo_teacher_2',
+        name: '李老師（示範）',
+        group: '中文及言語治療',
+        webAppUrl: '',
+        enabled: true,
+        isDemo: true
+      }
+    ];
 
-    const DEMO_CONFIG = {
-      students: ['小明', '小華', '美美'],
-      sets: [
-        {
-          id: 'demo_set_1',
-          title: '生活問答練習（示範）',
-          reminderSec: 10,
-          speechRate: 0.85,
-          debounceSec: 2,
-          maxRecSec: 60,
-          questions: [
-            { id: 'dq1', text: '你今日早餐食咗啲咩呀？', audioFileId: '' },
-            { id: 'dq2', text: '你最鍾意食邊種生果呀？', audioFileId: '' },
-            { id: 'dq3', text: '放學之後你想做啲咩呀？', audioFileId: '' }
-          ]
-        },
-        {
-          id: 'demo_set_2',
-          title: '校園禮貌與安全（示範）',
-          reminderSec: 12,
-          speechRate: 0.80,
-          debounceSec: 2,
-          maxRecSec: 60,
-          questions: [
-            { id: 'dq4', text: '朝早返學見到老師要講咩呀？', audioFileId: '' },
-            { id: 'dq5', text: '過馬路嘅時候要留意啲咩呀？', audioFileId: '' }
-          ]
-        }
-      ]
+    const DEMO_CONFIGS = {
+      demo_teacher_1: {
+        students: ['小明', '小華', '美美'],
+        sets: [
+          {
+            id: 'demo_set_1',
+            title: '生活問答練習（示範）',
+            subject: '常識',
+            assignedStudents: ['小明', '美美'],
+            reminderSec: 10,
+            speechRate: 0.85,
+            debounceSec: 2,
+            maxRecSec: 60,
+            questions: [
+              { id: 'dq1', text: '你今日早餐食咗啲咩呀？', audioFileId: '' },
+              { id: 'dq2', text: '你最鍾意食邊種生果呀？', audioFileId: '' },
+              { id: 'dq3', text: '放學之後你想做啲咩呀？', audioFileId: '' }
+            ]
+          },
+          {
+            id: 'demo_set_2',
+            title: '校園禮貌與安全（示範）',
+            subject: '生活技能',
+            assignedStudents: ['小明', '小華'],
+            reminderSec: 12,
+            speechRate: 0.80,
+            debounceSec: 2,
+            maxRecSec: 60,
+            questions: [
+              { id: 'dq4', text: '朝早返學見到老師要講咩呀？', audioFileId: '' },
+              { id: 'dq5', text: '過馬路嘅時候要留意啲咩呀？', audioFileId: '' }
+            ]
+          }
+        ]
+      },
+      demo_teacher_2: {
+        students: ['小明', '小華', '美美'],
+        sets: [
+          {
+            id: 'demo_set_3',
+            title: '日常詞彙短句（示範）',
+            subject: '中文',
+            assignedStudents: ['小明', '小華'],
+            reminderSec: 10,
+            speechRate: 0.85,
+            debounceSec: 2,
+            maxRecSec: 60,
+            questions: [
+              { id: 'dq6', text: '請講出一個你鍾意嘅顏色。', audioFileId: '' },
+              { id: 'dq7', text: '屋企入面有邊啲人同你一齊住呀？', audioFileId: '' }
+            ]
+          },
+          {
+            id: 'demo_set_4',
+            title: '慢速發音練習（示範）',
+            subject: '言語治療',
+            assignedStudents: ['美美'],
+            reminderSec: 12,
+            speechRate: 0.75,
+            debounceSec: 2,
+            maxRecSec: 60,
+            questions: [
+              { id: 'dq8', text: '請慢慢講一次：多謝老師。', audioFileId: '' }
+            ]
+          }
+        ]
+      }
     };
 
     const app = {
-      state: STATE.TEACHERS,
+      state: STATE.HOME,
       masterHubUrl: '',
       teachers: [],
+      teacherConfigsMap: new Map(), // teacherId -> { students, sets }
+      allStudentsIndex: [],         // [{ name, assignedItems: [{ teacher, set }] }]
+      activeStudentEntry: null,
+      studentSubjectFilter: 'ALL',
+      teacherSubjectFilter: 'ALL',
+      entrySource: 'student',       // 'student' | 'manual'
+
       selectedTeacher: null,
       teacherStudents: [],
       teacherSets: [],
@@ -465,11 +646,13 @@
 
       // 網址直連模式參數
       isDirectMode: false,
+      isStudentDirectMode: false,
       directParams: { teacher: '', set: '', student: '' },
 
       // 測驗執行參數
       studentName: '',
       quizTitle: '',
+      quizSubject: '',
       lang: 'zh-HK',
       speechRate: 0.85,
       reminderSec: 10,
@@ -480,14 +663,15 @@
       results: [],
       simulationMode: false,
 
-      // 音訊與快取物件
+      // 音訊與錄音物件
       audioCtx: null,
-      micStream: null,
-      decodedTeacherBuffers: new Map(), // audioFileId -> AudioBuffer
-      activeTeacherSource: null,
       currentUtterance: null,
+      currentAudioSource: null,
+      currentHtmlAudio: null,
+      teacherAudioBlobs: new Map(), // fileId -> Blob
+      reviewBlobUrls: [],
 
-      // 計時器與動畫
+      // 計時器
       reminderTimerId: null,
       reminderRemaining: 0,
       reminderPaused: false,
@@ -496,7 +680,7 @@
       recTimerId: null,
       recElapsedSec: 0,
       ttsFallbackTimerId: null,
-      simWaveRaf: null
+      visualizerRaf: null
     };
 
     const els = {
@@ -504,7 +688,7 @@
       toastMessage: document.getElementById('toastMessage'),
       micModal: document.getElementById('micModal'),
       micModalReason: document.getElementById('micModalReason'),
-      btnStartSimMode: document.getElementById('btnStartSimMode'),
+      btnStartSimFromModal: document.getElementById('btnStartSimFromModal'),
       btnCloseMicModal: document.getElementById('btnCloseMicModal'),
 
       hubSettingModal: document.getElementById('hubSettingModal'),
@@ -514,9 +698,32 @@
       btnClearHubModal: document.getElementById('btnClearHubModal'),
       btnHiddenHubSetting: document.getElementById('btnHiddenHubSetting'),
 
-      viewTeachers: document.getElementById('viewTeachers'),
+      viewHome: document.getElementById('viewHome'),
       demoBanner: document.getElementById('demoBanner'),
-      btnRefreshTeachers: document.getElementById('btnRefreshTeachers'),
+      btnRefreshHome: document.getElementById('btnRefreshHome'),
+      homeLoadingMsg: document.getElementById('homeLoadingMsg'),
+      studentHomeGrid: document.getElementById('studentHomeGrid'),
+      inputManualStudentName: document.getElementById('inputManualStudentName'),
+      btnManualNext: document.getElementById('btnManualNext'),
+
+      viewStudentSets: document.getElementById('viewStudentSets'),
+      studentSetsTitle: document.getElementById('studentSetsTitle'),
+      studentSetsSubtitle: document.getElementById('studentSetsSubtitle'),
+      btnBackToHomeFromStudent: document.getElementById('btnBackToHomeFromStudent'),
+      studentSubjectSection: document.getElementById('studentSubjectSection'),
+      studentSubjectFilters: document.getElementById('studentSubjectFilters'),
+      studentAssignedSetGrid: document.getElementById('studentAssignedSetGrid'),
+      studentEmptyState: document.getElementById('studentEmptyState'),
+      btnEmptyBrowseTeachers: document.getElementById('btnEmptyBrowseTeachers'),
+      studentAudioPreloadProgress: document.getElementById('studentAudioPreloadProgress'),
+      studentLaunchControls: document.getElementById('studentLaunchControls'),
+      btnStartStudentQuiz: document.getElementById('btnStartStudentQuiz'),
+      btnStartStudentSim: document.getElementById('btnStartStudentSim'),
+      btnStudentBrowseTeachers: document.getElementById('btnStudentBrowseTeachers'),
+
+      viewTeachers: document.getElementById('viewTeachers'),
+      manualStudentBadge: document.getElementById('manualStudentBadge'),
+      btnBackToHomeFromTeachers: document.getElementById('btnBackToHomeFromTeachers'),
       teachersLoadingMsg: document.getElementById('teachersLoadingMsg'),
       teacherGrid: document.getElementById('teacherGrid'),
 
@@ -525,6 +732,8 @@
       btnBackToTeachers: document.getElementById('btnBackToTeachers'),
       setsLoadingMsg: document.getElementById('setsLoadingMsg'),
       setSelectionContent: document.getElementById('setSelectionContent'),
+      teacherSubjectSection: document.getElementById('teacherSubjectSection'),
+      teacherSubjectFilters: document.getElementById('teacherSubjectFilters'),
       setGrid: document.getElementById('setGrid'),
       studentQuickPills: document.getElementById('studentQuickPills'),
       inputStudentName: document.getElementById('inputStudentName'),
@@ -549,10 +758,12 @@
       viewQuiz: document.getElementById('viewQuiz'),
       quizProgressBadge: document.getElementById('quizProgressBadge'),
       quizStudentName: document.getElementById('quizStudentName'),
+      quizSubjectBadge: document.getElementById('quizSubjectBadge'),
       quizTitleDisplay: document.getElementById('quizTitleDisplay'),
       simModeBadge: document.getElementById('simModeBadge'),
       quizVoiceBadge: document.getElementById('quizVoiceBadge'),
       quizCloudBadge: document.getElementById('quizCloudBadge'),
+      cantoneseHintBanner: document.getElementById('cantoneseHintBanner'),
       btnReplayQ: document.getElementById('btnReplayQ'),
       btnTogglePause: document.getElementById('btnTogglePause'),
       btnSkipQ: document.getElementById('btnSkipQ'),
@@ -563,10 +774,10 @@
       debounceBadge: document.getElementById('debounceBadge'),
       debounceCountdown: document.getElementById('debounceCountdown'),
       recordingVisualizer: document.getElementById('recordingVisualizer'),
-      micSignalIndicator: document.getElementById('micSignalIndicator'),
       waveBars: document.querySelectorAll('.wave-bar'),
       recTimer: document.getElementById('recTimer'),
       recMaxLabel: document.getElementById('recMaxLabel'),
+      micLevelStatus: document.getElementById('micLevelStatus'),
       currentQuestionText: document.getElementById('currentQuestionText'),
       btnToggleSimKey: document.getElementById('btnToggleSimKey'),
       simKeyContainer: document.getElementById('simKeyContainer'),
@@ -574,22 +785,23 @@
 
       viewReview: document.getElementById('viewReview'),
       reviewSummary: document.getElementById('reviewSummary'),
-      reviewCloudStatusText: document.getElementById('reviewCloudStatusText'),
+      reviewCloudBox: document.getElementById('reviewCloudBox'),
+      reviewCloudStatus: document.getElementById('reviewCloudStatus'),
       btnRetryAllUploads: document.getElementById('btnRetryAllUploads'),
       recordingsList: document.getElementById('recordingsList'),
-      btnRedoQuiz: document.getElementById('btnRedoQuiz'),
+      btnRetakeQuiz: document.getElementById('btnRetakeQuiz'),
       btnReturnHome: document.getElementById('btnReturnHome')
     };
 
     /* =========================================================================
-     * 工具函式與安全存取
+     * 基礎工具函式
      * ========================================================================= */
     let toastTimeout = null;
-    function showToast(msg, duration = 3000) {
+    function showToast(msg, ms = 3000) {
       els.toastMessage.textContent = msg;
       els.toast.classList.remove('hidden');
       clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => els.toast.classList.add('hidden'), duration);
+      toastTimeout = setTimeout(() => els.toast.classList.add('hidden'), ms);
     }
 
     function safeGetStorage(key) {
@@ -607,9 +819,8 @@
     }
 
     function formatMMSS(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
     function getTimestampString() {
@@ -649,1461 +860,22 @@
       try {
         data = JSON.parse(text);
       } catch (e) {
-        throw new Error('雲端回傳格式異常（請確認部署權限為「所有人」）');
+        throw new Error('伺服器回傳非 JSON 格式（請確認 Google Apps Script 部署權限為「所有人」）');
       }
       if (!data.ok) throw new Error(data.error || '雲端處理失敗');
       return data;
     }
 
     function switchView(targetEl) {
-      [els.viewTeachers, els.viewSelectSet, els.viewDirectReady, els.viewQuiz, els.viewReview].forEach(el => {
+      [els.viewHome, els.viewStudentSets, els.viewTeachers, els.viewSelectSet, els.viewDirectReady, els.viewQuiz, els.viewReview].forEach(el => {
         el.classList.add('hidden');
       });
       targetEl.classList.remove('hidden');
+      window.scrollTo(0, 0);
     }
-
-    function clearAllTimers() {
-      clearInterval(app.reminderTimerId);
-      app.reminderTimerId = null;
-      clearInterval(app.debounceTimerId);
-      app.debounceTimerId = null;
-      clearInterval(app.recTimerId);
-      app.recTimerId = null;
-      clearTimeout(app.ttsFallbackTimerId);
-      app.ttsFallbackTimerId = null;
-      if (app.simWaveRaf) {
-        cancelAnimationFrame(app.simWaveRaf);
-        app.simWaveRaf = null;
-      }
-    }
-
-    /* =========================================================================
-     * 老師錄音本機 IndexedDB 快取（跨裝置自動下載快取，支援離線與即時重播）
-     * ========================================================================= */
-    const TeacherAudioCache = {
-      dbName: 'SenQuizFrontendTeacherAudioCache_v3',
-      storeName: 'audioBlobs',
-      memory: new Map(),
-      async open() {
-        return new Promise((resolve, reject) => {
-          if (!window.indexedDB) return reject(new Error('No IndexedDB'));
-          const req = indexedDB.open(this.dbName, 1);
-          req.onupgradeneeded = e => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(this.storeName)) {
-              db.createObjectStore(this.storeName);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      },
-      async get(fileId) {
-        if (this.memory.has(fileId)) return this.memory.get(fileId);
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readonly');
-            const req = tx.objectStore(this.storeName).get(fileId);
-            req.onsuccess = () => {
-              if (req.result) this.memory.set(fileId, req.result);
-              resolve(req.result || null);
-            };
-            req.onerror = () => reject(req.error);
-          });
-        } catch (e) {
-          return null;
-        }
-      },
-      async save(fileId, blob) {
-        this.memory.set(fileId, blob);
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, 'readwrite');
-            tx.objectStore(this.storeName).put(blob, fileId);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (e) {}
-      }
-    };
-
-    /* =========================================================================
-     * iPad Safari 音訊通道與 16kHz PCM WAV 雙引擎錄音器（徹底解決 0 樣本問題）
-     * ========================================================================= */
-    function setSafariAudioSession(mode) {
-      try {
-        if (navigator.audioSession && 'type' in navigator.audioSession) {
-          navigator.audioSession.type = mode;
-        }
-      } catch (e) {}
-    }
-
-    /** 在點擊／按鍵手勢內同步解鎖 AudioContext（不可先 await） */
-    function unlockAudioContextSync() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!app.audioCtx || app.audioCtx.state === 'closed') {
-        app.audioCtx = new AudioCtx();
-      }
-      if (app.audioCtx.state !== 'running') {
-        try { app.audioCtx.resume(); } catch (e) {}
-      }
-      try {
-        const buf = app.audioCtx.createBuffer(1, 1, 22050);
-        const src = app.audioCtx.createBufferSource();
-        src.buffer = buf;
-        src.connect(app.audioCtx.destination);
-        src.start(0);
-      } catch (e) {}
-      return app.audioCtx;
-    }
-
-    async function ensureAudioContextRunning() {
-      const ctx = unlockAudioContextSync();
-      if (!ctx) return null;
-      if (ctx.state !== 'running') {
-        try { await ctx.resume(); } catch (e) {}
-      }
-      return ctx;
-    }
-
-    function requestBasicMicStream() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        const reason = !window.isSecureContext
-          ? `目前網頁非安全連線（${window.location.protocol}），Safari 僅允許在 https:// 網址啟用麥克風。`
-          : '目前瀏覽器不支援麥克風 API（請改用 Apple Safari 開啟，勿於 WhatsApp／LINE／檔案 App 內直接預覽）。';
-        const err = new Error(reason);
-        err.name = 'UnsupportedEnvironment';
-        return Promise.reject(err);
-      }
-      return navigator.mediaDevices.getUserMedia({ audio: true });
-    }
-
-    function releaseMicStream() {
-      if (app.micStream) {
-        app.micStream.getTracks().forEach(t => {
-          try { t.stop(); } catch (e) {}
-        });
-        app.micStream = null;
-      }
-    }
-
-    function detectBackupMediaRecorderMime() {
-      if (typeof MediaRecorder === 'undefined') return '';
-      const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-      for (const t of candidates) {
-        try {
-          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
-        } catch (e) {}
-      }
-      return '';
-    }
-
-    function encodePcmToWavBlob(mergedFloat32, inputRate) {
-      const outRate = 16000;
-      const ratio = (inputRate || 48000) / outRate;
-      const outLen = Math.max(1, Math.floor(mergedFloat32.length / ratio));
-      const resampled = new Float32Array(outLen);
-      for (let i = 0; i < outLen; i++) {
-        const srcIdx = i * ratio;
-        const lo = Math.floor(srcIdx);
-        const hi = Math.min(lo + 1, mergedFloat32.length - 1);
-        const frac = srcIdx - lo;
-        resampled[i] = mergedFloat32[lo] * (1 - frac) + mergedFloat32[hi] * frac;
-      }
-
-      const wavBuffer = new ArrayBuffer(44 + outLen * 2);
-      const view = new DataView(wavBuffer);
-      const writeStr = (pos, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + outLen * 2, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, outRate, true);
-      view.setUint32(28, outRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, outLen * 2, true);
-
-      let byteOffset = 44;
-      for (let i = 0; i < outLen; i++) {
-        const s = Math.max(-1, Math.min(1, resampled[i]));
-        view.setInt16(byteOffset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-        byteOffset += 2;
-      }
-
-      return {
-        blob: new Blob([wavBuffer], { type: 'audio/wav' }),
-        durationSec: Math.max(1, Math.round(outLen / outRate))
-      };
-    }
-
-    function formatMicErrorDiagnostic(err) {
-      const name = (err && err.name) || 'UnknownError';
-      const msg = (err && err.message) || '';
-      const inIframe = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
-      const envHint = inIframe ? '［偵測到網頁目前嵌入於框架內，若外層未開放麥克風權限請改用新分頁直接開啟網址］' : '';
-      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        return `權限遭拒（${name}）：Safari 或系統未允許此網頁使用麥克風。請確認在 Safari 本體開啟、網址為 https://，並檢查「設定 → App → Safari → 麥克風」。${envHint}`;
-      }
-      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        return `找不到麥克風（${name}）：未偵測到可用的收音裝置。`;
-      }
-      if (name === 'NotReadableError' || name === 'TrackStartError') {
-        return `麥克風正被其他程式佔用（${name}）：請關閉其他通話或錄音 App 後重試。`;
-      }
-      return `${name}：${msg || '無法開啟麥克風，請依照下方檢查項目排解。'}${envHint}`;
-    }
-
-    const WavRecorder = {
-      isRecording: false,
-      stream: null,
-      ownAudioCtx: null,
-      sourceNode: null,
-      processorNode: null,
-      silentGain: null,
-      chunks: [],
-      inputSampleRate: 48000,
-      peakLevel: 0,
-      totalInputSamples: 0,
-      backupRecorder: null,
-      backupChunks: [],
-      backupMime: '',
-      watchdogTimerId: null,
-
-      async startWithStream(stream, onLevelCallback, onBackupActiveCallback) {
-        this.cleanupNodes();
-        setSafariAudioSession('play-and-record');
-
-        let ctx = await ensureAudioContextRunning();
-        if (!ctx || ctx.state !== 'running') {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            try {
-              this.ownAudioCtx = new AudioCtx();
-              await this.ownAudioCtx.resume();
-              ctx = this.ownAudioCtx;
-            } catch (e) {}
-          }
-        }
-
-        this.stream = stream;
-        this.chunks = [];
-        this.peakLevel = 0;
-        this.totalInputSamples = 0;
-        this.backupChunks = [];
-        this.backupMime = '';
-        this.isRecording = true;
-
-        // 引擎 1：16kHz PCM WAV（Web Audio）
-        if (ctx) {
-          try {
-            this.inputSampleRate = ctx.sampleRate || 48000;
-            const source = ctx.createMediaStreamSource(stream);
-            const processor = ctx.createScriptProcessor(4096, 1, 1);
-            const silentGain = ctx.createGain();
-            // 使用極微弱非零增益（-100dB），避免瀏覽器音訊引擎將零增益分支最佳化為全靜音
-            silentGain.gain.value = 0.00001;
-
-            processor.onaudioprocess = e => {
-              if (!this.isRecording) return;
-              const input = e.inputBuffer.getChannelData(0);
-              const copy = new Float32Array(input.length);
-              let sumSq = 0;
-              let framePeak = 0;
-              for (let i = 0; i < input.length; i++) {
-                const v = input[i];
-                copy[i] = v;
-                sumSq += v * v;
-                const abs = Math.abs(v);
-                if (abs > framePeak) framePeak = abs;
-              }
-              this.chunks.push(copy);
-              this.totalInputSamples += copy.length;
-              if (framePeak > this.peakLevel) this.peakLevel = framePeak;
-
-              if (onLevelCallback) {
-                const rms = Math.sqrt(sumSq / input.length);
-                onLevelCallback(rms, this.peakLevel);
-              }
-            };
-
-            source.connect(processor);
-            processor.connect(silentGain);
-            silentGain.connect(ctx.destination);
-
-            this.sourceNode = source;
-            this.processorNode = processor;
-            this.silentGain = silentGain;
-          } catch (e) {
-            console.warn('Web Audio 節點掛載失敗，改由備援引擎收音', e);
-          }
-        }
-
-        // 引擎 2：MediaRecorder 自動備援（防止部分 iPadOS WebKit 暫停 ScriptProcessor 導致 0 樣本）
-        if (typeof MediaRecorder !== 'undefined') {
-          try {
-            const mime = detectBackupMediaRecorderMime();
-            const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-            this.backupMime = rec.mimeType || mime || 'audio/mp4';
-            rec.ondataavailable = ev => {
-              if (ev.data && ev.data.size > 0) this.backupChunks.push(ev.data);
-            };
-            rec.start(250);
-            this.backupRecorder = rec;
-          } catch (e) {
-            this.backupRecorder = null;
-          }
-        }
-
-        clearTimeout(this.watchdogTimerId);
-        this.watchdogTimerId = setTimeout(() => {
-          if (this.isRecording && this.totalInputSamples === 0 && this.backupRecorder && this.backupRecorder.state === 'recording') {
-            if (onBackupActiveCallback) onBackupActiveCallback();
-          }
-        }, 750);
-      },
-
-      async stopAsync() {
-        this.isRecording = false;
-        clearTimeout(this.watchdogTimerId);
-        this.watchdogTimerId = null;
-
-        const chunks = this.chunks;
-        const inputRate = this.inputSampleRate;
-        const peak = this.peakLevel;
-        const sampleCount = this.totalInputSamples;
-
-        let backupBlob = null;
-        let backupMime = this.backupMime || 'audio/mp4';
-        if (this.backupRecorder && this.backupRecorder.state !== 'inactive') {
-          backupBlob = await new Promise(resolve => {
-            let settled = false;
-            const finish = () => {
-              if (settled) return;
-              settled = true;
-              const finalMime = (this.backupRecorder && this.backupRecorder.mimeType) || backupMime;
-              backupMime = finalMime;
-              resolve(this.backupChunks.length > 0 ? new Blob(this.backupChunks, { type: finalMime }) : null);
-            };
-            this.backupRecorder.onstop = finish;
-            try { this.backupRecorder.stop(); } catch (e) { finish(); }
-            setTimeout(finish, 1200);
-          });
-        } else if (this.backupChunks.length > 0) {
-          backupBlob = new Blob(this.backupChunks, { type: backupMime });
-        }
-
-        // 釋放麥克風軌道並切回純播放模式（確保後續香港粵語朗讀大聲清晰）
-        this.cleanupNodes();
-        setSafariAudioSession('playback');
-
-        if (sampleCount > 0 && chunks.length > 0 && peak > 0.00001) {
-          const merged = new Float32Array(sampleCount);
-          let offset = 0;
-          for (const c of chunks) {
-            merged.set(c, offset);
-            offset += c.length;
-          }
-          const encoded = encodePcmToWavBlob(merged, inputRate);
-          return { ok: true, blob: encoded.blob, mimeType: 'audio/wav', durationSec: encoded.durationSec, peakLevel: peak, error: '' };
-        }
-
-        if (backupBlob && backupBlob.size > 200) {
-          try {
-            const ctx = await ensureAudioContextRunning();
-            if (ctx) {
-              const arrBuf = await backupBlob.arrayBuffer();
-              const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
-              const ch0 = decoded.getChannelData(0);
-              let decodedPeak = 0;
-              for (let i = 0; i < ch0.length; i++) {
-                const a = Math.abs(ch0[i]);
-                if (a > decodedPeak) decodedPeak = a;
-              }
-              const encoded = encodePcmToWavBlob(ch0, decoded.sampleRate);
-              return { ok: true, blob: encoded.blob, mimeType: 'audio/wav', durationSec: encoded.durationSec, peakLevel: decodedPeak, error: '' };
-            }
-          } catch (e) {
-            console.warn('備援音檔轉碼 WAV 失敗，改用原始音檔格式', e);
-          }
-          return {
-            ok: true,
-            blob: backupBlob,
-            mimeType: backupMime,
-            durationSec: Math.max(1, app.recElapsedSec),
-            peakLevel: 0.05,
-            error: ''
-          };
-        }
-
-        if (sampleCount > 0 && chunks.length > 0) {
-          const merged = new Float32Array(sampleCount);
-          let offset = 0;
-          for (const c of chunks) {
-            merged.set(c, offset);
-            offset += c.length;
-          }
-          const encoded = encodePcmToWavBlob(merged, inputRate);
-          return { ok: true, blob: encoded.blob, mimeType: 'audio/wav', durationSec: encoded.durationSec, peakLevel: 0, error: '' };
-        }
-
-        return { ok: false, error: '未收到麥克風聲音資料（0 樣本）', blob: null, mimeType: 'audio/wav', durationSec: 0, peakLevel: 0 };
-      },
-
-      abort() {
-        this.isRecording = false;
-        clearTimeout(this.watchdogTimerId);
-        this.watchdogTimerId = null;
-        if (this.backupRecorder && this.backupRecorder.state !== 'inactive') {
-          try {
-            this.backupRecorder.onstop = null;
-            this.backupRecorder.stop();
-          } catch (e) {}
-        }
-        this.cleanupNodes();
-      },
-
-      cleanupNodes() {
-        try {
-          if (this.processorNode) {
-            this.processorNode.onaudioprocess = null;
-            this.processorNode.disconnect();
-          }
-          if (this.sourceNode) this.sourceNode.disconnect();
-          if (this.silentGain) this.silentGain.disconnect();
-          if (this.stream) {
-            this.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-          }
-          if (this.ownAudioCtx) {
-            this.ownAudioCtx.close().catch(() => {});
-          }
-        } catch (e) {}
-        this.processorNode = null;
-        this.sourceNode = null;
-        this.silentGain = null;
-        this.stream = null;
-        this.ownAudioCtx = null;
-        this.backupRecorder = null;
-        this.backupChunks = [];
-        this.chunks = [];
-      }
-    };
-
-    /* =========================================================================
-     * 提示音效 & 僅香港粵語語音朗讀（zh-HK）& 老師錄音緩衝播放
-     * ========================================================================= */
-    function playDingSound() {
-      const ctx = app.audioCtx;
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.12);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.35, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.44);
-      } catch (e) {}
-    }
-
-    function playDongSound() {
-      const ctx = app.audioCtx;
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.exponentialRampToValueAtTime(329.63, now + 0.25);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.4, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.5);
-      } catch (e) {}
-    }
-
-    function playReminderChime() {
-      const ctx = app.audioCtx;
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        [587.33, 659.25].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.18);
-          gain.gain.exponentialRampToValueAtTime(0.24, now + idx * 0.18 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 0.34);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.18);
-          osc.stop(now + idx * 0.18 + 0.36);
-        });
-      } catch (e) {}
-    }
-
-    function playCelebrationSound() {
-      const ctx = app.audioCtx;
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.48);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.14);
-          osc.stop(now + idx * 0.14 + 0.5);
-        });
-      } catch (e) {}
-    }
-
-    function stopTeacherAudioBuffer() {
-      if (app.activeTeacherSource) {
-        try {
-          app.activeTeacherSource.onended = null;
-          app.activeTeacherSource.stop();
-          app.activeTeacherSource.disconnect();
-        } catch (e) {}
-        app.activeTeacherSource = null;
-      }
-    }
-
-    /** 透過已解鎖的 AudioContext 播放預載的老師錄音（解決 iPad 自動播放封鎖） */
-    function playTeacherAudioBuffer(fileId, onEndCallback) {
-      stopTeacherAudioBuffer();
-      const buffer = app.decodedTeacherBuffers.get(fileId);
-      const ctx = app.audioCtx;
-      if (!buffer || !ctx) return false;
-      try {
-        if (ctx.state === 'suspended') ctx.resume();
-        const src = ctx.createBufferSource();
-        src.buffer = buffer;
-        src.connect(ctx.destination);
-        let ended = false;
-        const done = () => {
-          if (ended) return;
-          ended = true;
-          clearTimeout(app.ttsFallbackTimerId);
-          app.activeTeacherSource = null;
-          if (onEndCallback) onEndCallback();
-        };
-        src.onended = done;
-        app.activeTeacherSource = src;
-        src.start(0);
-        app.ttsFallbackTimerId = setTimeout(done, Math.ceil(buffer.duration * 1000) + 1500);
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    /** 嚴格篩選香港粵語語音（明確排除所有台灣國語／中國普通話語音） */
-    function findHKCantoneseVoice() {
-      if (!('speechSynthesis' in window)) return null;
-      const voices = window.speechSynthesis.getVoices() || [];
-      if (voices.length === 0) return null;
-
-      const isMandarinOrOtherChinese = (lang, name) => {
-        return lang.includes('-tw') || lang.includes('-cn') || lang.includes('-sg') ||
-               name.includes('mandarin') || name.includes('國語') || name.includes('普通話') ||
-               name.includes('台灣') || name.includes('臺灣') || name.includes('中國') ||
-               name.includes('meijia') || name.includes('mei-jia') ||
-               name.includes('tingting') || name.includes('ting-ting');
-      };
-
-      const hkCandidates = voices.filter(v => {
-        const lang = (v.lang || '').replace(/_/g, '-').toLowerCase();
-        const name = (v.name || '').toLowerCase();
-        if (isMandarinOrOtherChinese(lang, name)) return false;
-        return lang === 'zh-hk' || lang.startsWith('zh-hk') ||
-               lang === 'zh-hant-hk' || lang.startsWith('yue') ||
-               name.includes('sin-ji') || name.includes('sinji') || name.includes('善怡') ||
-               name.includes('hiugaai') || name.includes('hiumaan') || name.includes('wanlung') ||
-               name.includes('cantonese') || name.includes('粵語') || name.includes('廣東話') ||
-               name.includes('香港');
-      });
-
-      if (hkCandidates.length === 0) return null;
-
-      const scoreVoice = v => {
-        const lang = (v.lang || '').replace(/_/g, '-').toLowerCase();
-        const name = (v.name || '').toLowerCase();
-        let score = 0;
-        if (lang === 'zh-hk' || lang === 'zh-hant-hk') score += 30;
-        if (name.includes('sinji') || name.includes('sin-ji') || name.includes('善怡')) score += 50;
-        if (name.includes('hiugaai') || name.includes('hiumaan') || name.includes('wanlung')) score += 45;
-        if (name.includes('google') && (lang.includes('hk') || lang.includes('yue'))) score += 35;
-        if (name.includes('enhanced') || name.includes('premium') || name.includes('natural')) score += 20;
-        if (v.localService) score += 10;
-        if (/(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)/.test(name)) score -= 40;
-        return score;
-      };
-
-      hkCandidates.sort((a, b) => scoreVoice(b) - scoreVoice(a));
-      return hkCandidates[0];
-    }
-
-    /** 在點擊手勢內同步解鎖 iPad Safari 香港粵語語音 */
-    function unlockCantoneseSpeechSync() {
-      if (!('speechSynthesis' in window)) return;
-      try {
-        const synth = window.speechSynthesis;
-        if (synth.paused) synth.resume();
-        const utter = new SpeechSynthesisUtterance('.');
-        const hkVoice = findHKCantoneseVoice();
-        if (hkVoice) {
-          utter.voice = hkVoice;
-          utter.lang = hkVoice.lang || 'zh-HK';
-        } else {
-          utter.lang = 'zh-HK';
-        }
-        utter.volume = 0;
-        utter.rate = 2.0;
-        app.currentUtterance = utter;
-        synth.speak(utter);
-      } catch (e) {}
-    }
-
-    /** 僅使用香港粵語（zh-HK）進行語音朗讀 */
-    function speakText(text, onEndCallback) {
-      clearTimeout(app.ttsFallbackTimerId);
-
-      if (!('speechSynthesis' in window)) {
-        if (onEndCallback) setTimeout(onEndCallback, 1200);
-        return;
-      }
-
-      setSafariAudioSession('playback');
-      const synth = window.speechSynthesis;
-      const wasBusy = synth.speaking || synth.pending;
-      if (wasBusy) {
-        try { synth.cancel(); } catch (e) {}
-      }
-      if (synth.paused) {
-        try { synth.resume(); } catch (e) {}
-      }
-
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = app.speechRate;
-      utter.pitch = 1.0;
-      utter.volume = 1.0;
-
-      const hkVoice = findHKCantoneseVoice();
-      if (hkVoice) {
-        utter.voice = hkVoice;
-        utter.lang = hkVoice.lang || 'zh-HK';
-      } else {
-        utter.lang = 'zh-HK';
-      }
-
-      let doneFlag = false;
-      const done = () => {
-        if (doneFlag) return;
-        doneFlag = true;
-        clearTimeout(app.ttsFallbackTimerId);
-        if (onEndCallback) onEndCallback();
-      };
-      utter.onend = done;
-      utter.onerror = done;
-
-      app.currentUtterance = utter;
-
-      const startSpeak = () => {
-        try {
-          if (synth.paused) synth.resume();
-          synth.speak(utter);
-        } catch (e) {
-          done();
-        }
-      };
-
-      if (wasBusy) {
-        setTimeout(startSpeak, 140);
-      } else {
-        startSpeak();
-      }
-
-      const estimatedMs = Math.max(4000, text.length * 460 + 2400);
-      app.ttsFallbackTimerId = setTimeout(done, estimatedMs);
-    }
-
-    /* =========================================================================
-     * 畫面一 & 二：讀取老師清單、題組與學生名單
-     * ========================================================================= */
-    async function loadTeachersList() {
-      els.teacherGrid.innerHTML = '';
-      if (!app.masterHubUrl) {
-        els.demoBanner.classList.remove('hidden');
-        els.teachersLoadingMsg.classList.add('hidden');
-        app.teachers = [DEMO_TEACHER];
-        renderTeacherGrid();
-        return;
-      }
-
-      els.demoBanner.classList.add('hidden');
-      els.teachersLoadingMsg.classList.remove('hidden');
-      els.teachersLoadingMsg.textContent = '⏳ 正在連線學校總控台讀取老師名單…';
-
-      try {
-        const res = await postJsonGas(app.masterHubUrl, { action: 'listTeachers' });
-        const enabled = (res.teachers || []).filter(t => t.enabled !== false && t.name);
-        app.teachers = enabled.length > 0 ? enabled : [DEMO_TEACHER];
-        els.teachersLoadingMsg.classList.add('hidden');
-        renderTeacherGrid();
-      } catch (err) {
-        els.teachersLoadingMsg.textContent = `❌ 無法讀取老師名單：${err.message}（可點擊右上角重試，或長按右下角系統設定）`;
-      }
-    }
-
-    function renderTeacherGrid() {
-      els.teacherGrid.innerHTML = '';
-      app.teachers.forEach(t => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'bg-zinc-900 hover:bg-zinc-800 border-2 border-zinc-700 hover:border-yellow-400 rounded-3xl p-6 text-left transition active:scale-[0.98] space-y-2 shadow-lg';
-        btn.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-2xl sm:text-3xl font-extrabold text-white">${escapeHtml(t.name)}</span>
-            <span class="text-3xl">👩‍🏫</span>
-          </div>
-          <div class="text-sm font-bold text-yellow-400">
-            ${escapeHtml(t.group || (t.isDemo ? '單機體驗模式' : '點擊進入選擇練習題組'))}
-          </div>
-        `;
-        btn.addEventListener('click', () => selectTeacher(t));
-        els.teacherGrid.appendChild(btn);
-      });
-    }
-
-    async function selectTeacher(teacher) {
-      app.selectedTeacher = teacher;
-      app.selectedSet = null;
-      app.teacherStudents = [];
-      app.teacherSets = [];
-      app.state = STATE.SELECT_SET;
-
-      els.selectedTeacherTitle.textContent = `${teacher.name}${teacher.group ? `（${teacher.group}）` : ''}`;
-      els.setSelectionContent.classList.add('hidden');
-      els.setsLoadingMsg.classList.remove('hidden');
-      els.setsLoadingMsg.textContent = `⏳ 正在讀取「${teacher.name}」的題組與學生名單…`;
-      switchView(els.viewSelectSet);
-
-      try {
-        if (teacher.isDemo || !teacher.webAppUrl) {
-          app.teacherStudents = [...DEMO_CONFIG.students];
-          app.teacherSets = JSON.parse(JSON.stringify(DEMO_CONFIG.sets));
-        } else {
-          const res = await postJsonGas(teacher.webAppUrl, { action: 'getConfig' });
-          app.teacherStudents = Array.isArray(res.students) ? res.students : [];
-          app.teacherSets = Array.isArray(res.sets) ? res.sets : [];
-        }
-
-        if (app.teacherSets.length === 0) {
-          els.setsLoadingMsg.textContent = `「${teacher.name}」尚未在後台建立任何題組，請先於老師管理後台新增並同步題組。`;
-          return;
-        }
-
-        app.selectedSet = app.teacherSets[0];
-        els.setsLoadingMsg.classList.add('hidden');
-        els.setSelectionContent.classList.remove('hidden');
-        renderSetGrid();
-        renderStudentPills(els.studentQuickPills, els.inputStudentName);
-      } catch (err) {
-        els.setsLoadingMsg.textContent = `❌ 讀取題組失敗：${err.message}`;
-      }
-    }
-
-    function renderSetGrid() {
-      els.setGrid.innerHTML = '';
-      app.teacherSets.forEach(s => {
-        const selected = app.selectedSet && app.selectedSet.id === s.id;
-        const qCount = (s.questions || []).length;
-        const voiceCount = (s.questions || []).filter(q => Boolean(q.audioFileId)).length;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = selected
-          ? 'bg-yellow-400 text-black border-2 border-white rounded-3xl p-5 text-left transition shadow-xl'
-          : 'bg-zinc-900 hover:bg-zinc-800 text-white border-2 border-zinc-700 rounded-3xl p-5 text-left transition';
-        btn.innerHTML = `
-          <div class="text-xl sm:text-2xl font-extrabold">${escapeHtml(s.title || '未命名題組')}</div>
-          <div class="flex flex-wrap gap-2 mt-2 text-xs font-bold ${selected ? 'text-black/80' : 'text-zinc-400'}">
-            <span>📝 ${qCount} 題</span>
-            <span>⏱️ ${s.reminderSec || 10}秒提醒</span>
-            <span>${voiceCount > 0 ? `🎤 老師錄音 ${voiceCount} 題` : '🤖 香港粵語語音'}</span>
-          </div>
-        `;
-        btn.addEventListener('click', () => {
-          app.selectedSet = s;
-          renderSetGrid();
-        });
-        els.setGrid.appendChild(btn);
-      });
-    }
-
-    function renderStudentPills(containerEl, targetInputEl) {
-      containerEl.innerHTML = '';
-      if (app.teacherStudents.length === 0) {
-        containerEl.innerHTML = '<span class="text-xs text-zinc-500">請直接於下方輸入學生姓名</span>';
-        return;
-      }
-      const currentVal = (targetInputEl.value || '').trim();
-      app.teacherStudents.forEach(name => {
-        const active = currentVal === name;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = name;
-        btn.className = active
-          ? 'bg-yellow-400 text-black font-extrabold text-base px-4 py-2 rounded-2xl border-2 border-white transition'
-          : 'bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-base px-4 py-2 rounded-2xl border border-zinc-600 transition';
-        btn.addEventListener('click', () => {
-          targetInputEl.value = name;
-          renderStudentPills(containerEl, targetInputEl);
-        });
-        containerEl.appendChild(btn);
-      });
-    }
-
-    els.inputStudentName.addEventListener('input', () => renderStudentPills(els.studentQuickPills, els.inputStudentName));
-    els.inputDirectMissingStudent.addEventListener('input', () => renderStudentPills(els.directStudentPills, els.inputDirectMissingStudent));
-    els.btnBackToTeachers.addEventListener('click', () => {
-      app.state = STATE.TEACHERS;
-      switchView(els.viewTeachers);
-    });
-    els.btnRefreshTeachers.addEventListener('click', loadTeachersList);
-
-    /* =========================================================================
-     * 專屬直連網址模式（自動載入老師 + 題組 + 學生姓名 -> 一鍵開考）
-     * ========================================================================= */
-    async function launchDirectModeFlow() {
-      app.state = STATE.DIRECT_READY;
-      switchView(els.viewDirectReady);
-      els.directLoadingBox.classList.remove('hidden');
-      els.directReadyBox.classList.add('hidden');
-      els.directLoadingText.textContent = '正在連線載入專屬練習…';
-
-      try {
-        if (!app.masterHubUrl) {
-          app.teachers = [DEMO_TEACHER];
-        } else {
-          const res = await postJsonGas(app.masterHubUrl, { action: 'listTeachers' });
-          app.teachers = (res.teachers || []).filter(t => t.enabled !== false && t.name);
-        }
-
-        const tParam = app.directParams.teacher;
-        const matchedTeacher = app.teachers.find(t =>
-          t.teacherId === tParam || t.name === tParam
-        ) || app.teachers[0];
-
-        if (!matchedTeacher) throw new Error('找不到指定的老師資料，請聯絡老師確認連結。');
-        app.selectedTeacher = matchedTeacher;
-
-        els.directLoadingText.textContent = `正在讀取「${matchedTeacher.name}」的練習題目…`;
-
-        if (matchedTeacher.isDemo || !matchedTeacher.webAppUrl) {
-          app.teacherStudents = [...DEMO_CONFIG.students];
-          app.teacherSets = JSON.parse(JSON.stringify(DEMO_CONFIG.sets));
-        } else {
-          const cfg = await postJsonGas(matchedTeacher.webAppUrl, { action: 'getConfig' });
-          app.teacherStudents = Array.isArray(cfg.students) ? cfg.students : [];
-          app.teacherSets = Array.isArray(cfg.sets) ? cfg.sets : [];
-        }
-
-        const sParam = app.directParams.set;
-        const matchedSet = app.teacherSets.find(s => s.id === sParam || s.title === sParam) || app.teacherSets[0];
-        if (!matchedSet) throw new Error('找不到指定的練習題組，請聯絡老師確認。');
-        app.selectedSet = matchedSet;
-
-        const stuParam = (app.directParams.student || '').trim();
-        els.inputStudentName.value = stuParam;
-        els.inputDirectMissingStudent.value = stuParam;
-
-        els.directStudentTitle.textContent = stuParam || '歡迎開始練習';
-        els.directQuizMeta.textContent = `${matchedSet.title || '語音問答'}（共 ${(matchedSet.questions || []).length} 題）`;
-        els.directTeacherMeta.textContent = `指導老師：${matchedTeacher.name}${matchedTeacher.group ? `（${matchedTeacher.group}）` : ''}`;
-
-        if (!stuParam) {
-          els.directMissingStudentBox.classList.remove('hidden');
-          renderStudentPills(els.directStudentPills, els.inputDirectMissingStudent);
-        } else {
-          els.directMissingStudentBox.classList.add('hidden');
-        }
-
-        els.directLoadingBox.classList.add('hidden');
-        els.directReadyBox.classList.remove('hidden');
-      } catch (err) {
-        els.directLoadingText.textContent = `❌ 載入失敗：${err.message}`;
-      }
-    }
-
-    /* =========================================================================
-     * 預載並解碼該題組的所有老師真人錄音（確保 iPad Safari 穩定播放）
-     * ========================================================================= */
-    async function preloadTeacherAudioForSet(setObj, teacherObj, progressEl) {
-      app.decodedTeacherBuffers.clear();
-      const fileIds = [...new Set((setObj.questions || []).map(q => q.audioFileId).filter(Boolean))];
-      if (fileIds.length === 0 || !teacherObj || !teacherObj.webAppUrl) return;
-
-      const ctx = await ensureAudioContextRunning();
-      if (!ctx) return;
-
-      progressEl.classList.remove('hidden');
-      for (let i = 0; i < fileIds.length; i++) {
-        const fid = fileIds[i];
-        progressEl.textContent = `⏳ 正在準備老師真人語音（${i + 1} / ${fileIds.length}）…`;
-        try {
-          let blob = await TeacherAudioCache.get(fid);
-          if (!blob) {
-            const res = await postJsonGas(teacherObj.webAppUrl, { action: 'getTeacherAudio', fileId: fid });
-            blob = base64ToBlob(res.audioBase64, res.mimeType || 'audio/wav');
-            await TeacherAudioCache.save(fid, blob);
-          }
-          const arrBuf = await blob.arrayBuffer();
-          const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
-          app.decodedTeacherBuffers.set(fid, decoded);
-        } catch (err) {
-          console.warn('預載老師錄音失敗，該題將改用香港粵語系統語音', fid, err);
-        }
-      }
-      progressEl.classList.add('hidden');
-    }
-
-    /* =========================================================================
-     * 啟動測驗（點擊手勢內同步解鎖 Web Audio、香港粵語朗讀與麥克風權限）
-     * ========================================================================= */
-    async function prepareAndLaunch(isSimMode) {
-      if (!app.selectedTeacher || !app.selectedSet) {
-        showToast('請先選擇老師與練習題組！');
-        return;
-      }
-      const validQuestions = (app.selectedSet.questions || []).filter(q => (q.text || '').trim() || q.audioFileId);
-      if (validQuestions.length === 0) {
-        showToast('此題組尚未設定題目，請選擇其他題組！');
-        return;
-      }
-
-      // 收起 iPad 螢幕鍵盤（非專屬網址輸入學生姓名後常見）
-      if (document.activeElement && typeof document.activeElement.blur === 'function') {
-        try { document.activeElement.blur(); } catch (e) {}
-      }
-
-      // 1. 必須在任何 await 之前，於點擊手勢內同步解鎖 AudioContext、香港粵語語音與麥克風權限
-      WavRecorder.abort();
-      releaseMicStream();
-      unlockAudioContextSync();
-      unlockCantoneseSpeechSync();
-
-      let micPromise = null;
-      if (!isSimMode) {
-        setSafariAudioSession('play-and-record');
-        micPromise = requestBasicMicStream();
-      }
-
-      if (!isSimMode && micPromise) {
-        try {
-          const verifiedStream = await micPromise;
-          // 確認麥克風授權後立即釋放軌道並切回 playback，避免持續佔用錄音通道導致 iPad 無法朗讀題目
-          verifiedStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-        } catch (err) {
-          console.error('getUserMedia 失敗:', err);
-          setSafariAudioSession('playback');
-          els.micModalReason.textContent = formatMicErrorDiagnostic(err);
-          els.micModal.classList.remove('hidden');
-          return;
-        }
-      }
-
-      setSafariAudioSession('playback');
-      await ensureAudioContextRunning();
-
-      // 寫入測驗快照
-      const rawName = (els.inputStudentName.value || els.inputDirectMissingStudent.value || '').trim();
-      app.studentName = rawName || '未命名學生';
-      app.quizTitle = app.selectedSet.title || '語音問答';
-      app.lang = 'zh-HK';
-      app.speechRate = Number(app.selectedSet.speechRate || 0.85);
-      app.reminderSec = Number(app.selectedSet.reminderSec || 10);
-      app.debounceSec = Number(app.selectedSet.debounceSec || 2);
-      app.maxRecSec = Number(app.selectedSet.maxRecSec || 60);
-      app.questions = validQuestions;
-      app.simulationMode = isSimMode;
-
-      // 預載老師錄音並保留至少 260ms 讓 iPad 音訊通道切換回揚聲器且靜音解鎖語音完全結束
-      const startTime = Date.now();
-      const activeProgressEl = app.state === STATE.DIRECT_READY ? els.directPreloadProgress : els.audioPreloadProgress;
-      await preloadTeacherAudioForSet(app.selectedSet, app.selectedTeacher, activeProgressEl);
-      const elapsed = Date.now() - startTime;
-      if (elapsed < 260) {
-        await new Promise(resolve => setTimeout(resolve, 260 - elapsed));
-      }
-
-      // 若題組沒有老師錄音且裝置未安裝香港粵語語音，溫馨提示協助成人
-      const needsTts = validQuestions.some(q => !q.audioFileId || !app.decodedTeacherBuffers.has(q.audioFileId));
-      if (needsTts && 'speechSynthesis' in window && (window.speechSynthesis.getVoices() || []).length > 0 && !findHKCantoneseVoice()) {
-        showToast('提示：此裝置未偵測到香港粵語語音，可至 iPad「設定 → 輔助使用 → 朗讀內容 → 聲音」下載中文（香港）。', 5500);
-      }
-
-      beginQuizSession();
-    }
-
-    els.btnStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
-    els.btnStartSimDirect.addEventListener('click', () => prepareAndLaunch(true));
-    els.btnDirectStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
-    els.btnDirectSimStart.addEventListener('click', () => prepareAndLaunch(true));
-    els.btnStartSimMode.addEventListener('click', () => {
-      els.micModal.classList.add('hidden');
-      prepareAndLaunch(true);
-    });
-    els.btnCloseMicModal.addEventListener('click', () => els.micModal.classList.add('hidden'));
-
-    /* =========================================================================
-     * 畫面三：學生單鍵作答狀態機（朗讀 -> 等待作答 -> 錄音 -> 儲存）
-     * ========================================================================= */
-    function beginQuizSession() {
-      clearAllTimers();
-      app.currentIndex = 0;
-      app.results = [];
-      app.reminderPaused = false;
-      els.btnTogglePause.textContent = '⏸️ 暫停提醒';
-
-      els.quizStudentName.textContent = app.studentName;
-      els.quizTitleDisplay.textContent = app.quizTitle;
-      els.recMaxLabel.textContent = formatMMSS(app.maxRecSec);
-      els.simModeBadge.classList.toggle('hidden', !app.simulationMode);
-      updateQuizCloudBadge();
-
-      switchView(els.viewQuiz);
-      startQuestion(0, false);
-    }
-
-    function startQuestion(index, isReminder = false) {
-      clearAllTimers();
-      stopTeacherAudioBuffer();
-      WavRecorder.abort();
-      releaseMicStream();
-      setSafariAudioSession('playback');
-
-      app.currentIndex = index;
-      app.state = STATE.READING;
-
-      const qObj = app.questions[index];
-      const qText = (qObj.text || '').trim() || `第 ${index + 1} 題`;
-      const hasTeacherVoice = Boolean(qObj.audioFileId && app.decodedTeacherBuffers.has(qObj.audioFileId));
-
-      els.quizProgressBadge.textContent = `第 ${index + 1} / ${app.questions.length} 題`;
-      els.currentQuestionText.textContent = qText;
-      els.quizVoiceBadge.textContent = hasTeacherVoice ? '🎤 老師真人語音' : '🤖 香港粵語語音';
-      els.quizVoiceBadge.className = hasTeacherVoice
-        ? 'bg-emerald-950 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full border border-emerald-700'
-        : 'bg-zinc-800 text-zinc-300 text-xs font-bold px-3 py-1 rounded-full border border-zinc-700';
-
-      els.statusCircle.textContent = '🔊';
-      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-yellow-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
-      els.statusTitle.textContent = isReminder ? '再聽一次題目…' : '正在朗讀題目…';
-      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-yellow-400 tracking-wide';
-      els.statusSubtext.textContent = '請先專心聽題目（空白鍵已暫時鎖定）';
-      els.debounceBadge.classList.add('hidden');
-      els.recordingVisualizer.classList.add('hidden');
-
-      const playPrompt = () => {
-        if (app.state !== STATE.READING) return;
-        const onDone = () => {
-          if (app.state === STATE.READING) enterWaitingState();
-        };
-        if (hasTeacherVoice && playTeacherAudioBuffer(qObj.audioFileId, onDone)) {
-          return;
-        }
-        speakText(qText, onDone);
-      };
-
-      if (isReminder) {
-        // 定時提醒：只播放柔和提示音並直接重覆題目（無「再聽一次問題」前導語）
-        playReminderChime();
-        setTimeout(playPrompt, 420);
-      } else {
-        playPrompt();
-      }
-    }
-
-    function enterWaitingState() {
-      clearAllTimers();
-      app.state = STATE.WAITING;
-      app.reminderRemaining = app.reminderSec;
-
-      els.statusCircle.textContent = '⏳';
-      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-emerald-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
-      els.statusTitle.textContent = '請拍按空白鍵開始作答';
-      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
-      els.debounceBadge.classList.add('hidden');
-      els.recordingVisualizer.classList.add('hidden');
-      updateWaitingSubtext();
-
-      app.reminderTimerId = setInterval(() => {
-        if (app.state !== STATE.WAITING || app.reminderPaused) return;
-        app.reminderRemaining -= 1;
-        if (app.reminderRemaining <= 0) {
-          clearInterval(app.reminderTimerId);
-          app.reminderTimerId = null;
-          startQuestion(app.currentIndex, true);
-        } else {
-          updateWaitingSubtext();
-        }
-      }, 1000);
-    }
-
-    function updateWaitingSubtext() {
-      els.statusSubtext.textContent = app.reminderPaused
-        ? '定時提醒已暫停（隨時可拍按空白鍵開始錄音）'
-        : `${app.reminderRemaining} 秒後將自動重覆朗讀題目`;
-    }
-
-    function updateWaveformFromRms(rms) {
-      const scaled = Math.min(1, rms * 7.5);
-      els.waveBars.forEach((bar, i) => {
-        const wave = Math.sin(Date.now() / 130 + i * 0.7) * 0.25 + 0.75;
-        const h = Math.max(10, Math.round((0.12 + scaled * wave * 0.88) * 60));
-        bar.style.height = `${h}px`;
-      });
-    }
-
-    async function startRecording() {
-      clearAllTimers();
-      stopTeacherAudioBuffer();
-      if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
-
-      // 在拍按空白鍵／按鈕的同步事件內直接解鎖 AudioContext 並請求麥克風，不可先經過 setTimeout 或 await
-      let micPromise = null;
-      if (!app.simulationMode) {
-        setSafariAudioSession('play-and-record');
-        unlockAudioContextSync();
-        micPromise = requestBasicMicStream();
-      }
-
-      app.state = STATE.RECORDING;
-      app.recElapsedSec = 0;
-      app.isDebouncing = true;
-
-      playDingSound();
-
-      els.statusCircle.textContent = '🎙️';
-      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-red-950/70 border-4 border-red-500 recording-pulse flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
-      els.statusTitle.textContent = '正在錄音中…';
-      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-red-400 tracking-wide';
-      els.statusSubtext.textContent = '說完後，請再拍按一次空白鍵結束';
-      els.recTimer.textContent = '00:00';
-      els.micSignalIndicator.textContent = '🎙️ 啟動麥克風中…';
-      els.micSignalIndicator.className = 'text-xs font-bold px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-400';
-      els.recordingVisualizer.classList.remove('hidden');
-
-      // 防誤觸冷卻倒數
-      let remainDebounce = app.debounceSec;
-      els.debounceCountdown.textContent = remainDebounce;
-      els.debounceBadge.classList.remove('hidden');
-      app.debounceTimerId = setInterval(() => {
-        remainDebounce -= 1;
-        if (remainDebounce <= 0) {
-          clearInterval(app.debounceTimerId);
-          app.debounceTimerId = null;
-          app.isDebouncing = false;
-          els.debounceBadge.classList.add('hidden');
-        } else {
-          els.debounceCountdown.textContent = remainDebounce;
-        }
-      }, 1000);
-
-      // 錄音計時與上限自動停止
-      app.recTimerId = setInterval(() => {
-        if (app.state !== STATE.RECORDING) return;
-        app.recElapsedSec += 1;
-        els.recTimer.textContent = formatMMSS(app.recElapsedSec);
-        if (app.recElapsedSec >= app.maxRecSec) {
-          showToast('已達單題最長錄音時間，自動結束錄音。');
-          stopRecording();
-        }
-      }, 1000);
-
-      const startBackupWaveAnimation = () => {
-        if (app.simWaveRaf) cancelAnimationFrame(app.simWaveRaf);
-        const anim = () => {
-          if (app.state !== STATE.RECORDING) return;
-          updateWaveformFromRms(0.05 + Math.abs(Math.sin(Date.now() / 220)) * 0.07);
-          app.simWaveRaf = requestAnimationFrame(anim);
-        };
-        app.simWaveRaf = requestAnimationFrame(anim);
-      };
-
-      if (app.simulationMode) {
-        els.micSignalIndicator.textContent = '🧪 模擬錄音中';
-        startBackupWaveAnimation();
-        return;
-      }
-
-      try {
-        const stream = await micPromise;
-        if (app.state !== STATE.RECORDING) {
-          stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-          setSafariAudioSession('playback');
-          return;
-        }
-        let soundDetected = false;
-        await WavRecorder.startWithStream(
-          stream,
-          (rms, peak) => {
-            if (app.simWaveRaf) {
-              cancelAnimationFrame(app.simWaveRaf);
-              app.simWaveRaf = null;
-            }
-            updateWaveformFromRms(rms);
-            if (!soundDetected && peak > 0.005) {
-              soundDetected = true;
-              els.micSignalIndicator.textContent = '🟢 麥克風收音正常';
-              els.micSignalIndicator.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300';
-            }
-          },
-          () => {
-            if (app.state !== STATE.RECORDING) return;
-            els.micSignalIndicator.textContent = '🟢 麥克風錄音中（iPad 相容引擎）';
-            els.micSignalIndicator.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300';
-            startBackupWaveAnimation();
-          }
-        );
-        if (!soundDetected) {
-          els.micSignalIndicator.textContent = '🎙️ 麥克風已就緒，請開始說話';
-        }
-      } catch (err) {
-        console.error('WAV 錄音啟動失敗', err);
-        setSafariAudioSession('playback');
-        showToast(`麥克風啟動失敗：${err.name || ''} ${err.message}`, 4500);
-        enterWaitingState();
-      }
-    }
-
-    async function stopRecording() {
-      if (app.state !== STATE.RECORDING) return;
-      clearAllTimers();
-      app.state = STATE.SAVED;
-      app.isDebouncing = false;
-      els.debounceBadge.classList.add('hidden');
-
-      const qIndex = app.currentIndex + 1;
-      const qText = (app.questions[app.currentIndex].text || '').trim() || `第 ${qIndex} 題`;
-
-      if (app.simulationMode) {
-        playDongSound();
-        app.results.push({
-          questionIndex: qIndex,
-          question: qText,
-          blob: null,
-          blobUrl: null,
-          mimeType: 'audio/wav',
-          durationSec: Math.max(1, app.recElapsedSec),
-          status: 'simulated',
-          timestamp: getTimestampString(),
-          uploadStatus: 'not_configured',
-          uploadError: ''
-        });
-        onRecordingSaved();
-        return;
-      }
-
-      const wavResult = await WavRecorder.stopAsync();
-      if (app.state !== STATE.SAVED) return;
-
-      playDongSound();
-
-      if (!wavResult.ok || !wavResult.blob) {
-        showToast(`⚠️ ${wavResult.error || '錄音異常'}，請重新作答此題。`, 4000);
-        enterWaitingState();
-        return;
-      }
-
-      if (wavResult.peakLevel === 0) {
-        showToast('⚠️ 錄音檔未收到任何聲音（音量為 0），請檢查麥克風是否靜音。', 4500);
-      } else if (wavResult.peakLevel < 0.003) {
-        showToast('⚠️ 錄音音量偏低，請確認麥克風未被遮擋。', 3500);
-      }
-
-      const blobUrl = URL.createObjectURL(wavResult.blob);
-      const hasCloud = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl);
-      const item = {
-        questionIndex: qIndex,
-        question: qText,
-        blob: wavResult.blob,
-        blobUrl,
-        mimeType: wavResult.mimeType || 'audio/wav',
-        durationSec: wavResult.durationSec,
-        status: 'recorded',
-        timestamp: getTimestampString(),
-        uploadStatus: hasCloud ? 'pending' : 'not_configured',
-        uploadError: ''
-      };
-      app.results.push(item);
-
-      if (hasCloud) {
-        uploadResultToTeacherCloud(item);
-      }
-
-      onRecordingSaved();
-    }
-
-    function onRecordingSaved() {
-      els.statusCircle.textContent = '✅';
-      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-emerald-950/70 border-4 border-emerald-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
-      els.statusTitle.textContent = '錄音已儲存！';
-      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
-      els.statusSubtext.textContent = '準備進入下一題…';
-      els.recordingVisualizer.classList.add('hidden');
-      els.debounceBadge.classList.add('hidden');
-
-      setTimeout(() => {
-        if (app.state !== STATE.SAVED) return;
-        speakText('做得好！', () => {
-          setTimeout(() => {
-            if (app.state === STATE.SAVED) goToNextOrFinish();
-          }, 450);
-        });
-      }, 280);
-    }
-
-    function goToNextOrFinish() {
-      if (app.currentIndex + 1 < app.questions.length) {
-        startQuestion(app.currentIndex + 1, false);
-      } else {
-        enterReviewMode();
-      }
-    }
-
-    /* =========================================================================
-     * 上傳學生 WAV 錄音至所選老師的專屬 Google Drive
-     * ========================================================================= */
-    async function uploadResultToTeacherCloud(item) {
-      const targetUrl = app.selectedTeacher && app.selectedTeacher.webAppUrl;
-      if (!targetUrl || item.status !== 'recorded' || !item.blob) return;
-      if (item.uploadStatus === 'uploading' || item.uploadStatus === 'uploaded') return;
-
-      item.uploadStatus = 'uploading';
-      item.uploadError = '';
-      updateQuizCloudBadge();
-      if (app.state === STATE.REVIEW) renderReviewList();
-
-      try {
-        const qNum = String(item.questionIndex).padStart(2, '0');
-        const mime = item.mimeType || 'audio/wav';
-        const ext = mime.includes('wav') ? 'wav' : (mime.includes('webm') ? 'webm' : 'm4a');
-        const fileName = `Q${qNum}_${item.timestamp}.${ext}`;
-        const audioBase64 = await blobToBase64(item.blob);
-
-        await postJsonGas(targetUrl, {
-          action: 'upload',
-          quizTitle: app.quizTitle,
-          studentName: app.studentName,
-          questionIndex: item.questionIndex,
-          question: item.question,
-          durationSec: item.durationSec,
-          mimeType: mime,
-          fileName,
-          audioBase64
-        });
-
-        item.uploadStatus = 'uploaded';
-      } catch (err) {
-        console.error('上傳至老師 Google Drive 失敗', err);
-        item.uploadStatus = 'error';
-        item.uploadError = err.message || '網路連線異常';
-      }
-
-      updateQuizCloudBadge();
-      if (app.state === STATE.REVIEW) renderReviewList();
-    }
-
-    function updateQuizCloudBadge() {
-      const hasCloud = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl);
-      if (!hasCloud || app.simulationMode) {
-        els.quizCloudBadge.classList.add('hidden');
-        return;
-      }
-      els.quizCloudBadge.classList.remove('hidden');
-      const uploading = app.results.filter(r => r.uploadStatus === 'uploading').length;
-      const uploaded = app.results.filter(r => r.uploadStatus === 'uploaded').length;
-      const errors = app.results.filter(r => r.uploadStatus === 'error').length;
-
-      if (uploading > 0) {
-        els.quizCloudBadge.textContent = `☁️ 傳送中 (${uploading})…`;
-        els.quizCloudBadge.className = 'bg-sky-900/70 text-sky-300 text-xs font-bold px-3 py-1 rounded-full border border-sky-700 animate-pulse';
-      } else if (errors > 0) {
-        els.quizCloudBadge.textContent = `⚠️ ${errors} 筆待補傳`;
-        els.quizCloudBadge.className = 'bg-amber-900/70 text-amber-300 text-xs font-bold px-3 py-1 rounded-full border border-amber-700';
-      } else if (uploaded > 0) {
-        els.quizCloudBadge.textContent = `☁️ 已送出 ${uploaded} 筆`;
-        els.quizCloudBadge.className = 'bg-emerald-900/70 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full border border-emerald-700';
-      } else {
-        els.quizCloudBadge.textContent = '☁️ 雲端待命';
-        els.quizCloudBadge.className = 'bg-zinc-800 text-zinc-300 text-xs font-bold px-3 py-1 rounded-full border border-zinc-700';
-      }
-    }
-
-    /* =========================================================================
-     * 單鍵操作（空白鍵 & 螢幕模擬按鈕）與長按防誤觸輔助按鈕
-     * ========================================================================= */
-    function handleSpaceTrigger() {
-      if (app.state === STATE.READING) return;
-      if (app.state === STATE.WAITING) {
-        startRecording();
-        return;
-      }
-      if (app.state === STATE.RECORDING) {
-        if (app.isDebouncing) return;
-        stopRecording();
-      }
-    }
-
-    window.addEventListener('keydown', e => {
-      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
-      if (e.code === 'Space' || e.key === ' ') {
-        e.preventDefault();
-        if (e.repeat) return;
-        handleSpaceTrigger();
-      }
-    });
-
-    els.btnSimSpace.addEventListener('click', e => {
-      e.preventDefault();
-      e.currentTarget.blur();
-      handleSpaceTrigger();
-    });
-
-    els.btnToggleSimKey.addEventListener('click', () => {
-      els.simKeyContainer.classList.toggle('hidden');
-    });
 
     function bindLongPress(buttonEl, onTrigger, durationMs = 1500) {
+      if (!buttonEl) return;
       const fillEl = buttonEl.querySelector('.hold-fill');
       let timerId = null;
 
@@ -2136,13 +908,1620 @@
       });
     }
 
+    /* =========================================================================
+     * IndexedDB 快取老師真人錄音（跨裝置下載一次後即可秒播）
+     * ========================================================================= */
+    const TeacherAudioCache = {
+      dbName: 'SenQuizCloudAudioCache_v3',
+      storeName: 'audioBlobs',
+      open() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      async get(fileId) {
+        if (app.teacherAudioBlobs.has(fileId)) return app.teacherAudioBlobs.get(fileId);
+        try {
+          const db = await this.open();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).get(fileId);
+            req.onsuccess = () => {
+              if (req.result) app.teacherAudioBlobs.set(fileId, req.result);
+              resolve(req.result || null);
+            };
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) {
+          return null;
+        }
+      },
+      async put(fileId, blob) {
+        app.teacherAudioBlobs.set(fileId, blob);
+        try {
+          const db = await this.open();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).put(blob, fileId);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
+    };
+
+    /* =========================================================================
+     * 音訊引擎：AudioContext、iPadOS 通道切換、音效合成與純香港粵語朗讀
+     * ========================================================================= */
+    function setSafariAudioSession(mode) {
+      try {
+        if (navigator.audioSession && 'type' in navigator.audioSession) {
+          navigator.audioSession.type = mode; // 'playback' | 'play-and-record'
+        }
+      } catch (e) {}
+    }
+
+    function ensureAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!app.audioCtx || app.audioCtx.state === 'closed') {
+        app.audioCtx = new AudioCtx();
+      }
+      if (app.audioCtx.state === 'suspended') {
+        app.audioCtx.resume().catch(() => {});
+      }
+      return app.audioCtx;
+    }
+
+    function playTone(freqStart, freqEnd, durationSec, type = 'sine', volume = 0.32, delaySec = 0) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const start = ctx.currentTime + delaySec;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, start);
+        if (freqEnd && freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, start + Math.min(0.2, durationSec * 0.6));
+        }
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + durationSec);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + durationSec + 0.02);
+      } catch (e) {}
+    }
+
+    function playDingSound() { playTone(880, 1318.5, 0.42, 'sine', 0.35, 0); }
+    function playDongSound() { playTone(523.25, 329.63, 0.46, 'triangle', 0.36, 0); }
+    function playReminderChime() {
+      playTone(587.33, 587.33, 0.32, 'sine', 0.24, 0);
+      playTone(659.25, 659.25, 0.35, 'sine', 0.24, 0.18);
+    }
+    function playCelebrationSound() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, f, 0.42, 'sine', 0.26, i * 0.13));
+    }
+
+    /** 嚴格篩選香港粵語系統語音（明確排除國語／普通話 zh-TW、zh-CN） */
+    function findHKCantoneseVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (voices.length === 0) return null;
+
+      const isMandarin = v => {
+        const lang = (v.lang || '').replace('_', '-').toLowerCase();
+        const name = (v.name || '').toLowerCase();
+        return lang.startsWith('zh-tw') || lang.startsWith('zh-cn') || lang.startsWith('cmn')
+          || /mandarin|國語|普通話|台灣|臺灣|china|putonghua|meijia|tingting|ting-ting/.test(name);
+      };
+
+      const isCantonese = v => {
+        if (isMandarin(v)) return false;
+        const lang = (v.lang || '').replace('_', '-').toLowerCase();
+        const name = (v.name || '').toLowerCase();
+        return lang === 'zh-hk' || lang === 'zh-hant-hk' || lang.startsWith('yue')
+          || /sin-ji|sinji|cantonese|hong\s*kong|粵語|廣東話|香港/.test(name);
+      };
+
+      const hkVoices = voices.filter(isCantonese);
+      if (hkVoices.length === 0) return null;
+
+      // 優先選擇蘋果香港粵語 Sinji / 增強版語音
+      return hkVoices.find(v => /sin-?ji|enhanced|premium/i.test(v.name || '')) || hkVoices[0];
+    }
+
+    function speakCantonese(text, onEndCallback) {
+      clearTimeout(app.ttsFallbackTimerId);
+
+      if (!('speechSynthesis' in window)) {
+        if (onEndCallback) setTimeout(onEndCallback, 1200);
+        return;
+      }
+
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'zh-HK';
+      utter.rate = app.speechRate;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+
+      const hkVoice = findHKCantoneseVoice();
+      if (hkVoice) {
+        utter.voice = hkVoice;
+        els.cantoneseHintBanner.classList.add('hidden');
+      } else {
+        const allVoices = window.speechSynthesis.getVoices() || [];
+        if (allVoices.length > 0) {
+          els.cantoneseHintBanner.classList.remove('hidden');
+        }
+      }
+
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(app.ttsFallbackTimerId);
+        if (onEndCallback) onEndCallback();
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      app.currentUtterance = utter;
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        done();
+        return;
+      }
+
+      const estimatedMs = Math.max(3800, text.length * 460 + 2200);
+      app.ttsFallbackTimerId = setTimeout(done, estimatedMs);
+    }
+
+    function stopTeacherAudioBuffer() {
+      if (app.currentAudioSource) {
+        try {
+          app.currentAudioSource.onended = null;
+          app.currentAudioSource.stop();
+          app.currentAudioSource.disconnect();
+        } catch (e) {}
+        app.currentAudioSource = null;
+      }
+      if (app.currentHtmlAudio) {
+        try {
+          app.currentHtmlAudio.onended = null;
+          app.currentHtmlAudio.onerror = null;
+          app.currentHtmlAudio.pause();
+          app.currentHtmlAudio.currentTime = 0;
+        } catch (e) {}
+        app.currentHtmlAudio = null;
+      }
+    }
+
+    /** 使用 Web Audio API 解碼播放老師錄音（確保 iPad 定時提醒也能自動發聲） */
+    async function playTeacherBlob(blob, onEndCallback, onFailCallback) {
+      stopTeacherAudioBuffer();
+      const ctx = ensureAudioContext();
+
+      if (ctx) {
+        try {
+          if (ctx.state === 'suspended') await ctx.resume();
+          const arrayBuf = await blob.arrayBuffer();
+          const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(ctx.destination);
+
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(app.ttsFallbackTimerId);
+            app.currentAudioSource = null;
+            if (onEndCallback) onEndCallback();
+          };
+          src.onended = finish;
+          app.currentAudioSource = src;
+          src.start(0);
+
+          app.ttsFallbackTimerId = setTimeout(finish, Math.ceil(audioBuf.duration * 1000) + 1500);
+          return;
+        } catch (e) {
+          console.warn('AudioContext 解碼失敗，改用 HTML Audio 播放', e);
+        }
+      }
+
+      // 備援：HTML Audio
+      try {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        app.currentHtmlAudio = audio;
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          URL.revokeObjectURL(url);
+          app.currentHtmlAudio = null;
+          if (onEndCallback) onEndCallback();
+        };
+        audio.onended = finish;
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          if (!done && onFailCallback) onFailCallback();
+        };
+        await audio.play();
+      } catch (e) {
+        if (onFailCallback) onFailCallback();
+      }
+    }
+
+    /* =========================================================================
+     * 16kHz 單聲道 PCM WAV ＋ MediaRecorder 雙引擎錄音器（徹底解決 iPad 無聲）
+     * ========================================================================= */
+    function encodeFloat32To16kWav(mergedFloat32, inputSampleRate) {
+      const outRate = 16000;
+      const ratio = inputSampleRate / outRate;
+      const outLen = Math.max(1, Math.floor(mergedFloat32.length / ratio));
+      const resampled = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const srcIdx = i * ratio;
+        const lo = Math.floor(srcIdx);
+        const hi = Math.min(lo + 1, mergedFloat32.length - 1);
+        const frac = srcIdx - lo;
+        resampled[i] = mergedFloat32[lo] * (1 - frac) + mergedFloat32[hi] * frac;
+      }
+
+      const buffer = new ArrayBuffer(44 + outLen * 2);
+      const view = new DataView(buffer);
+      const writeStr = (pos, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + outLen * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, outRate, true);
+      view.setUint32(28, outRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, outLen * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < outLen; i++) {
+        const s = Math.max(-1, Math.min(1, resampled[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    const DualWavRecorder = {
+      isRecording: false,
+      stream: null,
+      source: null,
+      analyser: null,
+      processor: null,
+      silentGain: null,
+      pcmChunks: [],
+      sampleRate: 48000,
+      peakAmp: 0,
+      backupRecorder: null,
+      backupChunks: [],
+      backupMime: '',
+
+      detectBackupMime() {
+        if (typeof MediaRecorder === 'undefined') return '';
+        const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+        return list.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      },
+
+      async start() {
+        this.cleanup();
+        setSafariAudioSession('play-and-record');
+
+        const ctx = ensureAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        } catch (e) {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+
+        this.stream = stream;
+        this.pcmChunks = [];
+        this.backupChunks = [];
+        this.peakAmp = 0;
+        this.isRecording = true;
+
+        // 引擎 1：Web Audio PCM 直接取樣
+        if (ctx) {
+          try {
+            this.sampleRate = ctx.sampleRate || 48000;
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            const processor = ctx.createScriptProcessor(4096, 1, 1);
+            const silentGain = ctx.createGain();
+            // 使用極微弱非零增益，避免瀏覽器音訊引擎將零增益節點的最佳化輸出清零
+            silentGain.gain.value = 0.00001;
+
+            processor.onaudioprocess = ev => {
+              if (!this.isRecording) return;
+              const ch = ev.inputBuffer.getChannelData(0);
+              const copy = new Float32Array(ch.length);
+              let localPeak = 0;
+              for (let i = 0; i < ch.length; i++) {
+                const v = ch[i];
+                copy[i] = v;
+                const a = Math.abs(v);
+                if (a > localPeak) localPeak = a;
+              }
+              if (localPeak > this.peakAmp) this.peakAmp = localPeak;
+              this.pcmChunks.push(copy);
+            };
+
+            source.connect(analyser);
+            source.connect(processor);
+            processor.connect(silentGain);
+            silentGain.connect(ctx.destination);
+
+            this.source = source;
+            this.analyser = analyser;
+            this.processor = processor;
+            this.silentGain = silentGain;
+          } catch (e) {
+            console.warn('PCM 引擎初始化失敗，改用備援錄音引擎', e);
+          }
+        }
+
+        // 引擎 2：MediaRecorder 同步備援（防範部分 iPadOS 休眠 ScriptProcessor）
+        if (typeof MediaRecorder !== 'undefined') {
+          try {
+            const mime = this.detectBackupMime();
+            const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+            this.backupMime = rec.mimeType || mime || 'audio/mp4';
+            rec.ondataavailable = ev => {
+              if (ev.data && ev.data.size > 0) this.backupChunks.push(ev.data);
+            };
+            rec.start(250);
+            this.backupRecorder = rec;
+          } catch (e) {
+            this.backupRecorder = null;
+          }
+        }
+      },
+
+      async stop() {
+        this.isRecording = false;
+
+        // 等待備援 MediaRecorder 收尾
+        let backupBlob = null;
+        if (this.backupRecorder && this.backupRecorder.state !== 'inactive') {
+          backupBlob = await new Promise(resolve => {
+            const rec = this.backupRecorder;
+            const timer = setTimeout(() => {
+              resolve(this.backupChunks.length > 0 ? new Blob(this.backupChunks, { type: this.backupMime }) : null);
+            }, 800);
+            rec.onstop = () => {
+              clearTimeout(timer);
+              resolve(this.backupChunks.length > 0 ? new Blob(this.backupChunks, { type: this.backupMime }) : null);
+            };
+            try { rec.stop(); } catch (e) { clearTimeout(timer); resolve(null); }
+          });
+        }
+
+        const pcmChunks = this.pcmChunks;
+        const sampleRate = this.sampleRate;
+        const peakAmp = this.peakAmp;
+        this.cleanup();
+        setSafariAudioSession('playback');
+
+        // 優先使用 PCM 引擎結果（只要有真實非零取樣）
+        const totalSamples = pcmChunks.reduce((sum, c) => sum + c.length, 0);
+        if (totalSamples > 100 && peakAmp > 0.0005) {
+          const merged = new Float32Array(totalSamples);
+          let pos = 0;
+          for (const c of pcmChunks) {
+            merged.set(c, pos);
+            pos += c.length;
+          }
+          return {
+            blob: encodeFloat32To16kWav(merged, sampleRate),
+            mimeType: 'audio/wav',
+            ext: 'wav',
+            hasSound: true
+          };
+        }
+
+        // 若 PCM 取樣為 0 或純靜音，嘗試將備援 MediaRecorder 音檔轉碼為 16kHz WAV
+        if (backupBlob && backupBlob.size > 200) {
+          const ctx = ensureAudioContext();
+          if (ctx) {
+            try {
+              const arrBuf = await backupBlob.arrayBuffer();
+              const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+              const mono = decoded.getChannelData(0);
+              return {
+                blob: encodeFloat32To16kWav(mono, decoded.sampleRate || 48000),
+                mimeType: 'audio/wav',
+                ext: 'wav',
+                hasSound: true
+              };
+            } catch (e) {
+              // 若無法解碼轉 WAV，直接保留備援原檔
+              const ext = (this.backupMime || '').includes('webm') ? 'webm' : 'm4a';
+              return {
+                blob: backupBlob,
+                mimeType: this.backupMime || 'audio/mp4',
+                ext,
+                hasSound: true
+              };
+            }
+          }
+        }
+
+        // 若兩者皆有取樣但聲音極小，仍輸出 WAV 供檢查並標記低音量
+        if (totalSamples > 0) {
+          const merged = new Float32Array(totalSamples);
+          let pos = 0;
+          for (const c of pcmChunks) {
+            merged.set(c, pos);
+            pos += c.length;
+          }
+          return {
+            blob: encodeFloat32To16kWav(merged, sampleRate),
+            mimeType: 'audio/wav',
+            ext: 'wav',
+            hasSound: false
+          };
+        }
+
+        return null;
+      },
+
+      cleanup() {
+        try {
+          if (this.processor) { this.processor.onaudioprocess = null; this.processor.disconnect(); }
+          if (this.analyser) this.analyser.disconnect();
+          if (this.source) this.source.disconnect();
+          if (this.silentGain) this.silentGain.disconnect();
+          if (this.backupRecorder && this.backupRecorder.state !== 'inactive') {
+            this.backupRecorder.onstop = null;
+            this.backupRecorder.stop();
+          }
+          if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        this.processor = null;
+        this.analyser = null;
+        this.source = null;
+        this.silentGain = null;
+        this.backupRecorder = null;
+        this.stream = null;
+        this.pcmChunks = [];
+        this.backupChunks = [];
+      }
+    };
+
+    /* =========================================================================
+     * 畫面一 & 二：讀取全校學生、跨老師題組派發、科目篩選與手動選老師流程
+     * ========================================================================= */
+    function getSetSubjectLabel(setObj) {
+      return ((setObj && setObj.subject) || '').trim() || '未分類';
+    }
+
+    async function fetchAllTeachersAndConfigs() {
+      app.teacherConfigsMap.clear();
+      if (!app.masterHubUrl) {
+        app.teachers = JSON.parse(JSON.stringify(DEMO_TEACHERS));
+        app.teachers.forEach(t => {
+          const cfg = DEMO_CONFIGS[t.teacherId] || { students: [], sets: [] };
+          app.teacherConfigsMap.set(t.teacherId, JSON.parse(JSON.stringify(cfg)));
+        });
+      } else {
+        const res = await postJsonGas(app.masterHubUrl, { action: 'listTeachers' });
+        const enabled = (res.teachers || []).filter(t => t.enabled !== false && t.name);
+        app.teachers = enabled.length > 0 ? enabled : JSON.parse(JSON.stringify(DEMO_TEACHERS));
+
+        const settled = await Promise.allSettled(
+          app.teachers.map(async t => {
+            if (t.isDemo || !t.webAppUrl) {
+              const cfg = DEMO_CONFIGS[t.teacherId] || { students: [], sets: [] };
+              return { teacherId: t.teacherId, students: cfg.students, sets: cfg.sets };
+            }
+            const cfgRes = await postJsonGas(t.webAppUrl, { action: 'getConfig' });
+            return {
+              teacherId: t.teacherId,
+              students: Array.isArray(cfgRes.students) ? cfgRes.students : [],
+              sets: Array.isArray(cfgRes.sets) ? cfgRes.sets : []
+            };
+          })
+        );
+
+        settled.forEach(item => {
+          if (item.status === 'fulfilled') {
+            app.teacherConfigsMap.set(item.value.teacherId, {
+              students: item.value.students,
+              sets: item.value.sets
+            });
+          }
+        });
+      }
+
+      // 彙整全校學生名單與每位學生名下（跨不同老師）的指派題組
+      const studentMap = new Map();
+      const ensureStudent = rawName => {
+        const name = (rawName || '').trim();
+        if (!name) return null;
+        if (!studentMap.has(name)) studentMap.set(name, { name, assignedItems: [] });
+        return studentMap.get(name);
+      };
+
+      app.teachers.forEach(teacher => {
+        const cfg = app.teacherConfigsMap.get(teacher.teacherId) || { students: [], sets: [] };
+        (cfg.students || []).forEach(n => ensureStudent(n));
+        (cfg.sets || []).forEach(setObj => {
+          const assigned = Array.isArray(setObj.assignedStudents) ? setObj.assignedStudents : [];
+          assigned.forEach(n => {
+            const entry = ensureStudent(n);
+            if (entry) entry.assignedItems.push({ teacher, set: setObj });
+          });
+        });
+      });
+
+      app.allStudentsIndex = [...studentMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+    }
+
+    async function loadHomeSchoolData() {
+      els.studentHomeGrid.innerHTML = '';
+      els.demoBanner.classList.toggle('hidden', Boolean(app.masterHubUrl));
+      els.homeLoadingMsg.classList.remove('hidden');
+      els.homeLoadingMsg.textContent = app.masterHubUrl
+        ? '⏳ 正在連線讀取全校學生與各老師題組…'
+        : '⏳ 正在載入示範資料…';
+
+      try {
+        await fetchAllTeachersAndConfigs();
+        els.homeLoadingMsg.classList.add('hidden');
+        renderStudentHomeGrid();
+      } catch (err) {
+        els.homeLoadingMsg.textContent = `❌ 無法讀取學校資料：${err.message}（可點右上角重試，或長按右下角系統設定）`;
+      }
+    }
+
+    function renderStudentHomeGrid() {
+      els.studentHomeGrid.innerHTML = '';
+      if (app.allStudentsIndex.length === 0) {
+        els.studentHomeGrid.innerHTML = `
+          <div class="sm:col-span-2 md:col-span-3 bg-zinc-900 border border-zinc-700 rounded-3xl p-6 text-center text-zinc-300 text-base">
+            尚未在後台建立學生名單。請直接於下方輸入學生姓名，再選擇老師及題組進行練習！
+          </div>`;
+        return;
+      }
+
+      app.allStudentsIndex.forEach(entry => {
+        const count = entry.assignedItems.length;
+        const subjects = [...new Set(entry.assignedItems.map(it => getSetSubjectLabel(it.set)))];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bg-zinc-900 hover:bg-zinc-800 border-2 border-zinc-700 hover:border-yellow-400 rounded-3xl p-6 text-left transition active:scale-[0.98] space-y-2.5 shadow-lg';
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-2xl sm:text-3xl font-extrabold text-white truncate">${escapeHtml(entry.name)}</span>
+            <span class="text-3xl shrink-0">🧒</span>
+          </div>
+          <div class="text-sm font-extrabold ${count > 0 ? 'text-yellow-400' : 'text-zinc-400'}">
+            ${count > 0 ? `📚 ${count} 個指定練習題組` : '點擊進入練習'}
+          </div>
+          ${subjects.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              ${subjects.slice(0, 4).map(sub => `<span class="bg-sky-950 text-sky-300 border border-sky-800 text-xs font-bold px-2 py-0.5 rounded-lg">${escapeHtml(sub)}</span>`).join('')}
+            </div>
+          ` : ''}
+        `;
+        btn.addEventListener('click', () => openStudentSetsView(entry.name));
+        els.studentHomeGrid.appendChild(btn);
+      });
+    }
+
+    function openStudentSetsView(studentName) {
+      const entry = app.allStudentsIndex.find(e => e.name === studentName) || { name: studentName, assignedItems: [] };
+      app.activeStudentEntry = entry;
+      app.entrySource = 'student';
+      app.studentName = studentName;
+      app.studentSubjectFilter = 'ALL';
+      app.selectedTeacher = null;
+      app.selectedSet = null;
+      els.inputStudentName.value = studentName;
+
+      app.state = STATE.STUDENT_SETS;
+      els.studentSetsTitle.textContent = studentName;
+      els.btnBackToHomeFromStudent.classList.toggle('hidden', app.isStudentDirectMode);
+      els.btnStudentBrowseTeachers.classList.toggle('hidden', app.isStudentDirectMode);
+
+      switchView(els.viewStudentSets);
+      renderStudentSetsView();
+    }
+
+    function renderStudentSetsView() {
+      const entry = app.activeStudentEntry || { name: app.studentName, assignedItems: [] };
+      const allItems = entry.assignedItems || [];
+
+      if (allItems.length === 0) {
+        els.studentSubjectSection.classList.add('hidden');
+        els.studentAssignedSetGrid.innerHTML = '';
+        els.studentEmptyState.classList.remove('hidden');
+        els.studentLaunchControls.classList.add('hidden');
+        els.studentSetsSubtitle.textContent = '目前尚未派發指定題組';
+        return;
+      }
+
+      els.studentSubjectSection.classList.remove('hidden');
+      els.studentEmptyState.classList.add('hidden');
+      els.studentLaunchControls.classList.remove('hidden');
+
+      // 統計科目按鈕
+      const subjectCounts = new Map();
+      allItems.forEach(it => {
+        const sub = getSetSubjectLabel(it.set);
+        subjectCounts.set(sub, (subjectCounts.get(sub) || 0) + 1);
+      });
+
+      const subjects = [...subjectCounts.keys()].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      if (app.studentSubjectFilter !== 'ALL' && !subjectCounts.has(app.studentSubjectFilter)) {
+        app.studentSubjectFilter = 'ALL';
+      }
+
+      els.studentSubjectFilters.innerHTML = '';
+      const filterDefs = [{ key: 'ALL', label: `全部科目 (${allItems.length})` }, ...subjects.map(s => ({ key: s, label: `${s} (${subjectCounts.get(s)})` }))];
+      filterDefs.forEach(def => {
+        const active = app.studentSubjectFilter === def.key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = def.label;
+        btn.className = active
+          ? 'bg-sky-400 text-black font-extrabold text-base sm:text-lg px-5 py-2.5 rounded-2xl border-2 border-white shadow transition'
+          : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold text-base sm:text-lg px-5 py-2.5 rounded-2xl border-2 border-zinc-700 transition';
+        btn.addEventListener('click', () => {
+          app.studentSubjectFilter = def.key;
+          renderStudentSetsView();
+        });
+        els.studentSubjectFilters.appendChild(btn);
+      });
+
+      const visibleItems = app.studentSubjectFilter === 'ALL'
+        ? allItems
+        : allItems.filter(it => getSetSubjectLabel(it.set) === app.studentSubjectFilter);
+
+      const stillValid = visibleItems.some(it => app.selectedSet && app.selectedSet.id === it.set.id && app.selectedTeacher && app.selectedTeacher.teacherId === it.teacher.teacherId);
+      if (!stillValid && visibleItems.length > 0) {
+        app.selectedTeacher = visibleItems[0].teacher;
+        app.selectedSet = visibleItems[0].set;
+      }
+
+      els.studentSetsSubtitle.textContent = `共 ${allItems.length} 個指定題組・涵蓋 ${subjects.length} 個科目（錄音自動傳送給對應老師）`;
+
+      els.studentAssignedSetGrid.innerHTML = '';
+      visibleItems.forEach(item => {
+        const selected = app.selectedSet && app.selectedSet.id === item.set.id && app.selectedTeacher && app.selectedTeacher.teacherId === item.teacher.teacherId;
+        const subj = getSetSubjectLabel(item.set);
+        const qCount = (item.set.questions || []).length;
+        const voiceCount = (item.set.questions || []).filter(q => Boolean(q.audioFileId)).length;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = selected
+          ? 'bg-yellow-400 text-black border-2 border-white rounded-3xl p-5 text-left transition shadow-xl space-y-2.5'
+          : 'bg-zinc-900 hover:bg-zinc-800 text-white border-2 border-zinc-700 rounded-3xl p-5 text-left transition space-y-2.5';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="${selected ? 'bg-black text-yellow-300' : 'bg-sky-950 text-sky-300 border border-sky-700'} text-xs font-extrabold px-3 py-1 rounded-xl">
+              📘 ${escapeHtml(subj)}
+            </span>
+            <span class="${selected ? 'text-black/80' : 'text-yellow-400'} text-xs font-extrabold">
+              👩‍🏫 ${escapeHtml(item.teacher.name)}
+            </span>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold leading-snug">${escapeHtml(item.set.title || '未命名題組')}</div>
+          <div class="flex flex-wrap gap-2.5 text-xs font-bold ${selected ? 'text-black/75' : 'text-zinc-400'}">
+            <span>📝 ${qCount} 題</span>
+            <span>⏱️ ${item.set.reminderSec || 10}秒提醒</span>
+            <span>${voiceCount > 0 ? `🎤 老師錄音 ${voiceCount} 題` : '🤖 香港粵語語音'}</span>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          app.selectedTeacher = item.teacher;
+          app.selectedSet = item.set;
+          renderStudentSetsView();
+        });
+        els.studentAssignedSetGrid.appendChild(card);
+      });
+    }
+
+    function openManualTeacherSelection(studentName) {
+      app.entrySource = 'manual';
+      app.studentName = (studentName || '').trim();
+      els.inputStudentName.value = app.studentName;
+      els.manualStudentBadge.textContent = app.studentName ? `學生：${app.studentName}` : '手動選擇模式';
+      app.state = STATE.TEACHERS;
+      els.teachersLoadingMsg.classList.add('hidden');
+      renderTeacherGrid();
+      switchView(els.viewTeachers);
+    }
+
+    els.btnManualNext.addEventListener('click', () => {
+      const name = els.inputManualStudentName.value.trim();
+      if (!name) {
+        showToast('請先輸入學生姓名！');
+        els.inputManualStudentName.focus();
+        return;
+      }
+      openManualTeacherSelection(name);
+    });
+    els.inputManualStudentName.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        els.btnManualNext.click();
+      }
+    });
+
+    els.btnBackToHomeFromStudent.addEventListener('click', () => {
+      app.state = STATE.HOME;
+      switchView(els.viewHome);
+    });
+    els.btnBackToHomeFromTeachers.addEventListener('click', () => {
+      app.state = STATE.HOME;
+      switchView(els.viewHome);
+    });
+    els.btnEmptyBrowseTeachers.addEventListener('click', () => openManualTeacherSelection(app.studentName));
+    els.btnStudentBrowseTeachers.addEventListener('click', () => openManualTeacherSelection(app.studentName));
+    els.btnRefreshHome.addEventListener('click', loadHomeSchoolData);
+
+    function renderTeacherGrid() {
+      els.teacherGrid.innerHTML = '';
+      app.teachers.forEach(t => {
+        const cfg = app.teacherConfigsMap.get(t.teacherId);
+        const setCount = cfg && Array.isArray(cfg.sets) ? cfg.sets.length : 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bg-zinc-900 hover:bg-zinc-800 border-2 border-zinc-700 hover:border-yellow-400 rounded-3xl p-6 text-left transition active:scale-[0.98] space-y-2 shadow-lg';
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-2xl sm:text-3xl font-extrabold text-white">${escapeHtml(t.name)}</span>
+            <span class="text-3xl">👩‍🏫</span>
+          </div>
+          <div class="text-sm font-bold text-yellow-400">
+            ${escapeHtml(t.group || (t.isDemo ? '單機體驗模式' : '點擊進入選擇練習題組'))}${setCount > 0 ? `・共 ${setCount} 個題組` : ''}
+          </div>
+        `;
+        btn.addEventListener('click', () => selectTeacher(t));
+        els.teacherGrid.appendChild(btn);
+      });
+    }
+
+    async function selectTeacher(teacher) {
+      app.selectedTeacher = teacher;
+      app.selectedSet = null;
+      app.teacherStudents = [];
+      app.teacherSets = [];
+      app.teacherSubjectFilter = 'ALL';
+      app.state = STATE.SELECT_SET;
+
+      els.selectedTeacherTitle.textContent = `${teacher.name}${teacher.group ? `（${teacher.group}）` : ''}`;
+      els.setSelectionContent.classList.add('hidden');
+      els.setsLoadingMsg.classList.remove('hidden');
+      els.setsLoadingMsg.textContent = `⏳ 正在讀取「${teacher.name}」的題組與學生名單…`;
+      switchView(els.viewSelectSet);
+
+      try {
+        const cached = app.teacherConfigsMap.get(teacher.teacherId);
+        if (cached) {
+          app.teacherStudents = [...(cached.students || [])];
+          app.teacherSets = JSON.parse(JSON.stringify(cached.sets || []));
+        } else if (teacher.isDemo || !teacher.webAppUrl) {
+          const demoCfg = DEMO_CONFIGS[teacher.teacherId] || { students: [], sets: [] };
+          app.teacherStudents = [...demoCfg.students];
+          app.teacherSets = JSON.parse(JSON.stringify(demoCfg.sets));
+        } else {
+          const res = await postJsonGas(teacher.webAppUrl, { action: 'getConfig' });
+          app.teacherStudents = Array.isArray(res.students) ? res.students : [];
+          app.teacherSets = Array.isArray(res.sets) ? res.sets : [];
+        }
+
+        if (app.teacherSets.length === 0) {
+          els.setsLoadingMsg.textContent = `「${teacher.name}」尚未在後台建立任何題組，請先於老師管理後台新增並同步題組。`;
+          return;
+        }
+
+        app.selectedSet = app.teacherSets[0];
+        els.setsLoadingMsg.classList.add('hidden');
+        els.setSelectionContent.classList.remove('hidden');
+        renderTeacherSubjectFilters();
+        renderSetGrid();
+        renderStudentPills(els.studentQuickPills, els.inputStudentName);
+      } catch (err) {
+        els.setsLoadingMsg.textContent = `❌ 讀取題組失敗：${err.message}`;
+      }
+    }
+
+    function renderTeacherSubjectFilters() {
+      const subjects = [...new Set(app.teacherSets.map(s => getSetSubjectLabel(s)))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      if (subjects.length <= 1) {
+        els.teacherSubjectSection.classList.add('hidden');
+        app.teacherSubjectFilter = 'ALL';
+        return;
+      }
+      els.teacherSubjectSection.classList.remove('hidden');
+      els.teacherSubjectFilters.innerHTML = '';
+      ['ALL', ...subjects].forEach(key => {
+        const active = app.teacherSubjectFilter === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = key === 'ALL' ? `全部科目 (${app.teacherSets.length})` : key;
+        btn.className = active
+          ? 'bg-sky-400 text-black font-extrabold text-sm px-4 py-2 rounded-2xl border-2 border-white transition'
+          : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold text-sm px-4 py-2 rounded-2xl border border-zinc-700 transition';
+        btn.addEventListener('click', () => {
+          app.teacherSubjectFilter = key;
+          renderTeacherSubjectFilters();
+          renderSetGrid();
+        });
+        els.teacherSubjectFilters.appendChild(btn);
+      });
+    }
+
+    function renderSetGrid() {
+      els.setGrid.innerHTML = '';
+      const visibleSets = app.teacherSubjectFilter === 'ALL'
+        ? app.teacherSets
+        : app.teacherSets.filter(s => getSetSubjectLabel(s) === app.teacherSubjectFilter);
+
+      if (visibleSets.length > 0 && (!app.selectedSet || !visibleSets.some(s => s.id === app.selectedSet.id))) {
+        app.selectedSet = visibleSets[0];
+      }
+
+      visibleSets.forEach(s => {
+        const selected = app.selectedSet && app.selectedSet.id === s.id;
+        const subj = getSetSubjectLabel(s);
+        const qCount = (s.questions || []).length;
+        const voiceCount = (s.questions || []).filter(q => Boolean(q.audioFileId)).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = selected
+          ? 'bg-yellow-400 text-black border-2 border-white rounded-3xl p-5 text-left transition shadow-xl space-y-2'
+          : 'bg-zinc-900 hover:bg-zinc-800 text-white border-2 border-zinc-700 rounded-3xl p-5 text-left transition space-y-2';
+        btn.innerHTML = `
+          <div>
+            <span class="${selected ? 'bg-black text-yellow-300' : 'bg-sky-950 text-sky-300 border border-sky-700'} text-xs font-extrabold px-2.5 py-0.5 rounded-lg">
+              📘 ${escapeHtml(subj)}
+            </span>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold">${escapeHtml(s.title || '未命名題組')}</div>
+          <div class="flex flex-wrap gap-2 text-xs font-bold ${selected ? 'text-black/80' : 'text-zinc-400'}">
+            <span>📝 ${qCount} 題</span>
+            <span>⏱️ ${s.reminderSec || 10}秒提醒</span>
+            <span>${voiceCount > 0 ? `🎤 老師錄音 ${voiceCount} 題` : '🤖 香港粵語語音'}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          app.selectedSet = s;
+          renderSetGrid();
+        });
+        els.setGrid.appendChild(btn);
+      });
+    }
+
+    function renderStudentPills(containerEl, targetInputEl) {
+      containerEl.innerHTML = '';
+      (app.teacherStudents || []).forEach(name => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = name;
+        const isSelected = targetInputEl.value.trim() === name;
+        btn.className = isSelected
+          ? 'bg-yellow-400 text-black font-extrabold text-base px-4 py-2 rounded-2xl border-2 border-white transition'
+          : 'bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-base px-4 py-2 rounded-2xl border border-zinc-600 transition';
+        btn.addEventListener('click', () => {
+          targetInputEl.value = name;
+          renderStudentPills(containerEl, targetInputEl);
+        });
+        containerEl.appendChild(btn);
+      });
+    }
+
+    els.inputStudentName.addEventListener('input', () => renderStudentPills(els.studentQuickPills, els.inputStudentName));
+
+    els.btnBackToTeachers.addEventListener('click', () => {
+      app.state = STATE.TEACHERS;
+      switchView(els.viewTeachers);
+    });
+
+    /* =========================================================================
+     * 專屬直連網址模式：
+     * 1) 鎖定老師 + 題組 + 學生 -> 一鍵開考畫面（viewDirectReady）
+     * 2) 僅鎖定學生（student + direct=1）-> 直接進入該學生的跨老師科目題組清單
+     * ========================================================================= */
+    async function launchDirectModeFlow() {
+      app.state = STATE.DIRECT_READY;
+      switchView(els.viewDirectReady);
+      els.directLoadingBox.classList.remove('hidden');
+      els.directReadyBox.classList.add('hidden');
+      els.directLoadingText.textContent = '正在連線載入專屬練習…';
+
+      try {
+        // 模式 2：學生專屬入口（只帶 student，自動載入該生跨老師的所有題組）
+        if (app.isStudentDirectMode) {
+          els.directLoadingText.textContent = `正在載入「${app.directParams.student}」的所有科目練習…`;
+          await fetchAllTeachersAndConfigs();
+          openStudentSetsView(app.directParams.student);
+          return;
+        }
+
+        // 模式 1：單一題組一鍵開考
+        if (!app.masterHubUrl) {
+          app.teachers = JSON.parse(JSON.stringify(DEMO_TEACHERS));
+        } else {
+          const res = await postJsonGas(app.masterHubUrl, { action: 'listTeachers' });
+          app.teachers = (res.teachers || []).filter(t => t.enabled !== false && t.name);
+        }
+
+        const tParam = app.directParams.teacher;
+        const matchedTeacher = app.teachers.find(t =>
+          t.teacherId === tParam || t.name === tParam
+        ) || app.teachers[0];
+
+        if (!matchedTeacher) throw new Error('找不到指定的老師資料，請聯絡老師確認連結。');
+        app.selectedTeacher = matchedTeacher;
+
+        els.directLoadingText.textContent = `正在讀取「${matchedTeacher.name}」的練習題目…`;
+
+        if (matchedTeacher.isDemo || !matchedTeacher.webAppUrl) {
+          const demoCfg = DEMO_CONFIGS[matchedTeacher.teacherId] || { students: [], sets: [] };
+          app.teacherStudents = [...demoCfg.students];
+          app.teacherSets = JSON.parse(JSON.stringify(demoCfg.sets));
+        } else {
+          const cfg = await postJsonGas(matchedTeacher.webAppUrl, { action: 'getConfig' });
+          app.teacherStudents = Array.isArray(cfg.students) ? cfg.students : [];
+          app.teacherSets = Array.isArray(cfg.sets) ? cfg.sets : [];
+        }
+
+        const sParam = app.directParams.set;
+        const matchedSet = app.teacherSets.find(s => s.id === sParam || s.title === sParam) || app.teacherSets[0];
+        if (!matchedSet) throw new Error('找不到指定的練習題組，請聯絡老師確認。');
+        app.selectedSet = matchedSet;
+
+        const stuParam = (app.directParams.student || '').trim();
+        els.inputStudentName.value = stuParam;
+        els.inputDirectMissingStudent.value = stuParam;
+
+        const subj = (matchedSet.subject || '').trim();
+        els.directStudentTitle.textContent = stuParam || '歡迎開始練習';
+        els.directQuizMeta.textContent = `${subj ? `[${subj}] ` : ''}${matchedSet.title || '語音問答'}（共 ${(matchedSet.questions || []).length} 題）`;
+        els.directTeacherMeta.textContent = `指導老師：${matchedTeacher.name}${matchedTeacher.group ? `（${matchedTeacher.group}）` : ''}`;
+
+        if (!stuParam) {
+          els.directMissingStudentBox.classList.remove('hidden');
+          renderStudentPills(els.directStudentPills, els.inputDirectMissingStudent);
+        } else {
+          els.directMissingStudentBox.classList.add('hidden');
+        }
+
+        els.directLoadingBox.classList.add('hidden');
+        els.directReadyBox.classList.remove('hidden');
+      } catch (err) {
+        els.directLoadingText.textContent = `❌ 載入失敗：${err.message}`;
+      }
+    }
+
+    /* =========================================================================
+     * 預載老師真人錄音（IndexedDB 快取）與啟動測驗（iPad 同步權限解鎖）
+     * ========================================================================= */
+    async function preloadTeacherAudioForSet(setObj, teacherObj, progressEl) {
+      if (!setObj || !teacherObj || !teacherObj.webAppUrl) return;
+      const fileIds = [...new Set((setObj.questions || []).map(q => q.audioFileId).filter(Boolean))];
+      if (fileIds.length === 0) return;
+
+      const missing = [];
+      for (const fid of fileIds) {
+        const cached = await TeacherAudioCache.get(fid);
+        if (!cached) missing.push(fid);
+      }
+      if (missing.length === 0) return;
+
+      if (progressEl) {
+        progressEl.classList.remove('hidden');
+        progressEl.textContent = `⏳ 正在下載老師真人錄音（0 / ${missing.length}）…`;
+      }
+
+      for (let i = 0; i < missing.length; i++) {
+        const fid = missing[i];
+        try {
+          const res = await postJsonGas(teacherObj.webAppUrl, { action: 'getTeacherAudio', fileId: fid });
+          const blob = base64ToBlob(res.audioBase64, res.mimeType || 'audio/wav');
+          await TeacherAudioCache.put(fid, blob);
+        } catch (e) {
+          console.warn('下載老師錄音失敗，將於朗讀時自動退回香港粵語語音', fid, e);
+        }
+        if (progressEl) {
+          progressEl.textContent = `⏳ 正在下載老師真人錄音（${i + 1} / ${missing.length}）…`;
+        }
+      }
+
+      if (progressEl) progressEl.classList.add('hidden');
+    }
+
+    async function prepareAndLaunch(isSimMode) {
+      if (!app.selectedSet || !app.selectedTeacher) {
+        showToast('請先選擇一個練習題組！');
+        return;
+      }
+
+      const validQuestions = (app.selectedSet.questions || [])
+        .map(q => ({ id: q.id, text: (q.text || '').trim(), audioFileId: q.audioFileId || '' }))
+        .filter(q => q.text.length > 0 || q.audioFileId);
+
+      if (validQuestions.length === 0) {
+        showToast('此題組尚未有任何有效題目！');
+        return;
+      }
+
+      // 1. 先收起 iPad 虛擬鍵盤（避免鍵盤搶佔音訊焦點）
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+
+      // 2. 在點擊手勢內同步解鎖 AudioContext 與麥克風權限
+      ensureAudioContext();
+      let micReleaseTime = 0;
+
+      if (!isSimMode) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          els.micModalReason.textContent = '目前瀏覽器不支援麥克風錄音（請確認使用 https:// 網址並以 Safari 開啟）。';
+          els.micModal.classList.remove('hidden');
+          return;
+        }
+        try {
+          const testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // 驗證權限成功後立即釋放軌道並切回 playback，確保第 1 題香港粵語大聲朗讀
+          testStream.getTracks().forEach(t => t.stop());
+          setSafariAudioSession('playback');
+          micReleaseTime = Date.now();
+        } catch (err) {
+          els.micModalReason.textContent = `無法取得麥克風權限（錯誤代碼：${err.name || 'UnknownError'} — ${err.message || '權限遭拒或環境不支援'}）。`;
+          els.micModal.classList.remove('hidden');
+          return;
+        }
+      } else {
+        setSafariAudioSession('playback');
+      }
+
+      // 3. 寫入測驗快照
+      const rawName = (app.entrySource === 'student' && app.state === STATE.STUDENT_SETS)
+        ? app.studentName
+        : (els.inputStudentName.value || els.inputDirectMissingStudent.value || app.studentName || '').trim();
+      app.studentName = rawName || '未命名學生';
+      app.quizTitle = app.selectedSet.title || '語音問答';
+      app.quizSubject = (app.selectedSet.subject || '').trim();
+      app.lang = 'zh-HK';
+      app.speechRate = Number(app.selectedSet.speechRate || 0.85);
+      app.reminderSec = Number(app.selectedSet.reminderSec || 10);
+      app.debounceSec = Number(app.selectedSet.debounceSec || 2);
+      app.maxRecSec = Number(app.selectedSet.maxRecSec || 60);
+      app.questions = validQuestions;
+      app.simulationMode = isSimMode;
+
+      // 4. 預載老師錄音並確保釋放測試麥克風後至少經過 380ms，讓 iPadOS CoreAudio 完成切回揚聲器再朗讀第 1 題
+      const activeProgressEl = app.state === STATE.DIRECT_READY
+        ? els.directPreloadProgress
+        : (app.state === STATE.STUDENT_SETS ? els.studentAudioPreloadProgress : els.audioPreloadProgress);
+      await preloadTeacherAudioForSet(app.selectedSet, app.selectedTeacher, activeProgressEl);
+
+      if (micReleaseTime > 0) {
+        const elapsed = Date.now() - micReleaseTime;
+        if (elapsed < 380) {
+          await new Promise(r => setTimeout(r, 380 - elapsed));
+        }
+      }
+
+      beginQuizSession();
+    }
+
+    els.btnStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
+    els.btnStartSimDirect.addEventListener('click', () => prepareAndLaunch(true));
+    els.btnStartStudentQuiz.addEventListener('click', () => prepareAndLaunch(false));
+    els.btnStartStudentSim.addEventListener('click', () => prepareAndLaunch(true));
+    els.btnDirectStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
+    els.btnDirectSimStart.addEventListener('click', () => prepareAndLaunch(true));
+
+    els.btnStartSimFromModal.addEventListener('click', () => {
+      els.micModal.classList.add('hidden');
+      prepareAndLaunch(true);
+    });
+    els.btnCloseMicModal.addEventListener('click', () => els.micModal.classList.add('hidden'));
+
+    /* =========================================================================
+     * 畫面三：學生作答狀態機（朗讀 -> 等待拍按 -> WAV 錄音 -> 儲存與上傳）
+     * ========================================================================= */
+    function clearAllTimers() {
+      clearInterval(app.reminderTimerId);
+      app.reminderTimerId = null;
+      clearInterval(app.debounceTimerId);
+      app.debounceTimerId = null;
+      clearInterval(app.recTimerId);
+      app.recTimerId = null;
+      clearTimeout(app.ttsFallbackTimerId);
+      app.ttsFallbackTimerId = null;
+      if (app.visualizerRaf) {
+        cancelAnimationFrame(app.visualizerRaf);
+        app.visualizerRaf = null;
+      }
+    }
+
+    function cleanupReviewAudioUrls() {
+      app.reviewBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      app.reviewBlobUrls = [];
+    }
+
+    function beginQuizSession() {
+      clearAllTimers();
+      cleanupReviewAudioUrls();
+      app.currentIndex = 0;
+      app.results = [];
+      app.reminderPaused = false;
+      els.btnTogglePause.textContent = '⏸️ 暫停提醒';
+      els.cantoneseHintBanner.classList.add('hidden');
+
+      els.quizStudentName.textContent = app.studentName;
+      els.quizTitleDisplay.textContent = app.quizTitle;
+      if (app.quizSubject) {
+        els.quizSubjectBadge.textContent = app.quizSubject;
+        els.quizSubjectBadge.classList.remove('hidden');
+      } else {
+        els.quizSubjectBadge.classList.add('hidden');
+      }
+      els.recMaxLabel.textContent = formatMMSS(app.maxRecSec);
+      els.simModeBadge.classList.toggle('hidden', !app.simulationMode);
+      updateQuizCloudBadge();
+
+      switchView(els.viewQuiz);
+      startQuestion(0, false);
+    }
+
+    function startQuestion(index, isReminder = false) {
+      clearAllTimers();
+      stopTeacherAudioBuffer();
+      setSafariAudioSession('playback');
+
+      app.currentIndex = index;
+      app.state = STATE.READING;
+
+      const qObj = app.questions[index];
+      const qText = qObj.text || `第 ${index + 1} 題`;
+      const hasTeacherVoice = Boolean(qObj.audioFileId);
+
+      els.quizProgressBadge.textContent = `第 ${index + 1} / ${app.questions.length} 題`;
+      els.currentQuestionText.textContent = qText;
+      els.quizVoiceBadge.textContent = hasTeacherVoice ? '🎤 老師真人語音' : '🤖 香港粵語語音';
+      els.quizVoiceBadge.className = hasTeacherVoice
+        ? 'bg-emerald-950 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full border border-emerald-700'
+        : 'bg-zinc-800 text-zinc-300 text-xs font-bold px-3 py-1 rounded-full border border-zinc-700';
+
+      els.statusCircle.textContent = '🔊';
+      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-yellow-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
+      els.statusTitle.textContent = isReminder ? '再聽一次題目…' : '正在朗讀題目…';
+      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-yellow-400 tracking-wide';
+      els.statusSubtext.textContent = '請先專心聽題目（空白鍵已暫時鎖定）';
+      els.debounceBadge.classList.add('hidden');
+      els.recordingVisualizer.classList.add('hidden');
+
+      const speakNow = async () => {
+        if (app.state !== STATE.READING) return;
+
+        if (qObj.audioFileId) {
+          const cachedBlob = await TeacherAudioCache.get(qObj.audioFileId);
+          if (cachedBlob && app.state === STATE.READING) {
+            playTeacherBlob(
+              cachedBlob,
+              () => { if (app.state === STATE.READING) enterWaitingState(); },
+              () => {
+                if (app.state === STATE.READING) {
+                  speakCantonese(qText, () => { if (app.state === STATE.READING) enterWaitingState(); });
+                }
+              }
+            );
+            return;
+          }
+        }
+
+        speakCantonese(qText, () => {
+          if (app.state === STATE.READING) enterWaitingState();
+        });
+      };
+
+      if (isReminder) {
+        // 定時提醒：柔和提示音後直接重覆題目（不加多餘前導語）
+        playReminderChime();
+        setTimeout(speakNow, 450);
+      } else {
+        speakNow();
+      }
+    }
+
+    function enterWaitingState() {
+      clearAllTimers();
+      app.state = STATE.WAITING;
+      app.reminderRemaining = app.reminderSec;
+
+      els.statusCircle.textContent = '⏳';
+      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-emerald-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
+      els.statusTitle.textContent = '請拍按空白鍵開始作答';
+      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
+      els.debounceBadge.classList.add('hidden');
+      els.recordingVisualizer.classList.add('hidden');
+      updateWaitingSubtext();
+
+      app.reminderTimerId = setInterval(() => {
+        if (app.state !== STATE.WAITING || app.reminderPaused) return;
+        app.reminderRemaining -= 1;
+        if (app.reminderRemaining <= 0) {
+          clearInterval(app.reminderTimerId);
+          app.reminderTimerId = null;
+          startQuestion(app.currentIndex, true);
+        } else {
+          updateWaitingSubtext();
+        }
+      }, 1000);
+    }
+
+    function updateWaitingSubtext() {
+      if (app.reminderPaused) {
+        els.statusSubtext.textContent = '定時提醒已暫停（隨時可拍按空白鍵開始錄音）';
+      } else {
+        els.statusSubtext.textContent = `${app.reminderRemaining} 秒後將自動重覆朗讀題目`;
+      }
+    }
+
+    async function startRecording() {
+      clearAllTimers();
+      stopTeacherAudioBuffer();
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      app.state = STATE.RECORDING;
+      app.recElapsedSec = 0;
+      app.isDebouncing = true;
+
+      playDingSound();
+
+      els.statusCircle.textContent = '🎙️';
+      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-red-950/70 border-4 border-red-500 recording-pulse flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
+      els.statusTitle.textContent = '正在錄音中…';
+      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-red-400 tracking-wide';
+      els.statusSubtext.textContent = '講完之後，再拍按一次空白鍵結束';
+      els.recTimer.textContent = '00:00';
+      els.micLevelStatus.textContent = app.simulationMode ? '🧪 模擬錄音中' : '🎙️ 等待語音輸入…';
+      els.micLevelStatus.className = 'text-xs font-bold px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700';
+      els.recordingVisualizer.classList.remove('hidden');
+
+      // 防誤觸冷卻倒數
+      let remainDebounce = app.debounceSec;
+      els.debounceCountdown.textContent = remainDebounce;
+      els.debounceBadge.classList.remove('hidden');
+      app.debounceTimerId = setInterval(() => {
+        remainDebounce -= 1;
+        if (remainDebounce <= 0) {
+          clearInterval(app.debounceTimerId);
+          app.debounceTimerId = null;
+          app.isDebouncing = false;
+          els.debounceBadge.classList.add('hidden');
+        } else {
+          els.debounceCountdown.textContent = remainDebounce;
+        }
+      }, 1000);
+
+      // 錄音計時與上限自動停止
+      app.recTimerId = setInterval(() => {
+        if (app.state !== STATE.RECORDING) return;
+        app.recElapsedSec += 1;
+        els.recTimer.textContent = formatMMSS(app.recElapsedSec);
+        if (app.recElapsedSec >= app.maxRecSec) {
+          showToast('已達單題最長錄音時間，自動結束錄音。');
+          stopRecording();
+        }
+      }, 1000);
+
+      if (!app.simulationMode) {
+        try {
+          await DualWavRecorder.start();
+        } catch (err) {
+          console.error('啟動麥克風錄音失敗', err);
+          showToast(`⚠️ 麥克風啟動失敗（${err.name || err.message}），此題改用模擬紀錄。`, 4000);
+          app.simulationMode = true;
+          els.simModeBadge.classList.remove('hidden');
+        }
+      }
+
+      startVisualizer();
+    }
+
+    function startVisualizer() {
+      const bars = els.waveBars;
+      let detectedVoice = false;
+
+      const renderFrame = () => {
+        if (app.state !== STATE.RECORDING) return;
+
+        if (!app.simulationMode && DualWavRecorder.analyser) {
+          const data = new Uint8Array(DualWavRecorder.analyser.frequencyBinCount);
+          DualWavRecorder.analyser.getByteFrequencyData(data);
+          let sum = 0;
+          bars.forEach((bar, i) => {
+            const val = data[Math.min(i * 2, data.length - 1)] || 0;
+            sum += val;
+            bar.style.height = `${Math.max(8, Math.round((val / 255) * 60))}px`;
+          });
+          if (!detectedVoice && (sum / bars.length > 8 || DualWavRecorder.peakAmp > 0.01)) {
+            detectedVoice = true;
+            els.micLevelStatus.textContent = '🟢 麥克風收音正常';
+            els.micLevelStatus.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700';
+          }
+        } else {
+          const t = Date.now() / 150;
+          bars.forEach((bar, i) => {
+            bar.style.height = `${Math.round(14 + Math.abs(Math.sin(t + i * 0.6)) * 42)}px`;
+          });
+        }
+
+        app.visualizerRaf = requestAnimationFrame(renderFrame);
+      };
+
+      app.visualizerRaf = requestAnimationFrame(renderFrame);
+    }
+
+    async function stopRecording() {
+      if (app.state !== STATE.RECORDING) return;
+      clearAllTimers();
+      app.state = STATE.SAVED;
+      app.isDebouncing = false;
+      els.debounceBadge.classList.add('hidden');
+      els.recordingVisualizer.classList.add('hidden');
+
+      playDongSound();
+
+      const qText = app.questions[app.currentIndex].text || `第 ${app.currentIndex + 1} 題`;
+      const durationSec = Math.max(1, app.recElapsedSec);
+
+      if (!app.simulationMode) {
+        const recResult = await DualWavRecorder.stop();
+        if (recResult && recResult.blob) {
+          const blobUrl = URL.createObjectURL(recResult.blob);
+          app.reviewBlobUrls.push(blobUrl);
+
+          const hasCloudTarget = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl && !app.selectedTeacher.isDemo);
+          const item = {
+            questionIndex: app.currentIndex + 1,
+            question: qText,
+            blob: recResult.blob,
+            blobUrl,
+            mimeType: recResult.mimeType || 'audio/wav',
+            ext: recResult.ext || 'wav',
+            durationSec,
+            status: 'recorded',
+            lowVolumeWarning: !recResult.hasSound,
+            timestamp: getTimestampString(),
+            uploadStatus: hasCloudTarget ? 'pending' : 'not_configured',
+            driveUrl: '',
+            uploadError: ''
+          };
+          app.results.push(item);
+
+          if (!recResult.hasSound) {
+            showToast('⚠️ 錄音音量極低，請確認麥克風沒有被遮擋。', 3200);
+          }
+
+          if (hasCloudTarget) {
+            uploadResultToTeacherDrive(item);
+          }
+        } else {
+          showToast('⚠️ 麥克風未收到聲音資料，請於完成頁檢查權限或重試。', 3500);
+          app.results.push({
+            questionIndex: app.currentIndex + 1,
+            question: qText,
+            blob: null,
+            blobUrl: null,
+            mimeType: '',
+            ext: 'wav',
+            durationSec,
+            status: 'empty_error',
+            timestamp: getTimestampString(),
+            uploadStatus: 'not_configured',
+            driveUrl: '',
+            uploadError: ''
+          });
+        }
+      } else {
+        app.results.push({
+          questionIndex: app.currentIndex + 1,
+          question: qText,
+          blob: null,
+          blobUrl: null,
+          mimeType: '',
+          ext: 'wav',
+          durationSec,
+          status: 'simulated',
+          timestamp: getTimestampString(),
+          uploadStatus: 'not_configured',
+          driveUrl: '',
+          uploadError: ''
+        });
+      }
+
+      onRecordingSaved();
+    }
+
+    function onRecordingSaved() {
+      els.statusCircle.textContent = '✅';
+      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-emerald-950/70 border-4 border-emerald-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
+      els.statusTitle.textContent = '錄音已儲存！';
+      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
+      els.statusSubtext.textContent = '準備進入下一題…';
+
+      // 等待音訊通道切回揚聲器後再播放粵語鼓勵
+      setTimeout(() => {
+        if (app.state !== STATE.SAVED) return;
+        speakCantonese('做得好！', () => {
+          setTimeout(() => {
+            if (app.state === STATE.SAVED) goToNextOrFinish();
+          }, 480);
+        });
+      }, 360);
+    }
+
+    function goToNextOrFinish() {
+      if (app.currentIndex + 1 < app.questions.length) {
+        startQuestion(app.currentIndex + 1, false);
+      } else {
+        enterReviewMode();
+      }
+    }
+
+    /* =========================================================================
+     * 雲端上傳至所選老師的 Google Drive & Google Sheets
+     * ========================================================================= */
+    async function uploadResultToTeacherDrive(item) {
+      const teacher = app.selectedTeacher;
+      if (!teacher || !teacher.webAppUrl || teacher.isDemo || item.status !== 'recorded' || !item.blob) return;
+      if (item.uploadStatus === 'uploading' || item.uploadStatus === 'uploaded') return;
+
+      item.uploadStatus = 'uploading';
+      item.uploadError = '';
+      updateQuizCloudBadge();
+      if (app.state === STATE.REVIEW) renderReviewList();
+
+      try {
+        const qNum = String(item.questionIndex).padStart(2, '0');
+        const fileName = `Q${qNum}_${item.timestamp}.${item.ext || 'wav'}`;
+        const base64 = await blobToBase64(item.blob);
+        const fullTitle = app.quizSubject ? `[${app.quizSubject}] ${app.quizTitle}` : app.quizTitle;
+
+        const data = await postJsonGas(teacher.webAppUrl, {
+          action: 'upload',
+          quizTitle: fullTitle,
+          studentName: app.studentName,
+          questionIndex: item.questionIndex,
+          question: item.question,
+          durationSec: item.durationSec,
+          mimeType: item.mimeType || 'audio/wav',
+          fileName,
+          audioBase64: base64
+        });
+
+        item.uploadStatus = 'uploaded';
+        item.driveUrl = data.fileUrl || '';
+      } catch (err) {
+        item.uploadStatus = 'error';
+        item.uploadError = err.message || '網路異常';
+      }
+
+      updateQuizCloudBadge();
+      if (app.state === STATE.REVIEW) renderReviewList();
+    }
+
+    function updateQuizCloudBadge() {
+      const hasCloud = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl && !app.selectedTeacher.isDemo);
+      if (!hasCloud || app.simulationMode) {
+        els.quizCloudBadge.classList.add('hidden');
+        return;
+      }
+      els.quizCloudBadge.classList.remove('hidden');
+      const uploading = app.results.filter(r => r.uploadStatus === 'uploading').length;
+      const uploaded = app.results.filter(r => r.uploadStatus === 'uploaded').length;
+      const errs = app.results.filter(r => r.uploadStatus === 'error').length;
+
+      if (uploading > 0) {
+        els.quizCloudBadge.textContent = `☁️ 傳送給 ${app.selectedTeacher.name} 中…`;
+        els.quizCloudBadge.className = 'bg-sky-950 text-sky-300 text-xs font-bold px-3 py-1 rounded-full border border-sky-700 animate-pulse';
+      } else if (errs > 0) {
+        els.quizCloudBadge.textContent = `⚠️ ${errs} 筆待補傳`;
+        els.quizCloudBadge.className = 'bg-amber-950 text-amber-300 text-xs font-bold px-3 py-1 rounded-full border border-amber-700';
+      } else if (uploaded > 0) {
+        els.quizCloudBadge.textContent = `☁️ 已送交 ${uploaded} 筆`;
+        els.quizCloudBadge.className = 'bg-emerald-950 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full border border-emerald-700';
+      } else {
+        els.quizCloudBadge.textContent = `☁️ 目標：${app.selectedTeacher.name}`;
+        els.quizCloudBadge.className = 'bg-zinc-800 text-zinc-300 text-xs font-bold px-3 py-1 rounded-full border border-zinc-700';
+      }
+    }
+
+    /* =========================================================================
+     * 單鍵操作（實體空白鍵 / 無障礙大按鈕 / 模擬按鈕）與成人控制區
+     * ========================================================================= */
+    function handleSpaceTrigger() {
+      if (app.state === STATE.READING) return;
+      if (app.state === STATE.WAITING) {
+        startRecording();
+        return;
+      }
+      if (app.state === STATE.RECORDING) {
+        if (app.isDebouncing) return;
+        stopRecording();
+      }
+    }
+
+    window.addEventListener('keydown', e => {
+      if (app.state !== STATE.READING && app.state !== STATE.WAITING && app.state !== STATE.RECORDING) return;
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        if (e.repeat) return;
+        handleSpaceTrigger();
+      }
+    });
+
+    els.btnSimSpace.addEventListener('click', e => {
+      e.preventDefault();
+      e.currentTarget.blur();
+      handleSpaceTrigger();
+    });
+
+    els.btnToggleSimKey.addEventListener('click', () => {
+      els.simKeyContainer.classList.toggle('hidden');
+    });
+
     bindLongPress(els.btnReplayQ, () => {
       if (app.state === STATE.RECORDING) {
         showToast('正在錄音中，請先結束錄音再重播題目。');
         return;
       }
       startQuestion(app.currentIndex, false);
-    });
+    }, 1500);
 
     els.btnTogglePause.addEventListener('click', () => {
       app.reminderPaused = !app.reminderPaused;
@@ -2151,116 +2530,123 @@
     });
 
     bindLongPress(els.btnSkipQ, () => {
-      WavRecorder.abort();
-      releaseMicStream();
+      clearAllTimers();
       stopTeacherAudioBuffer();
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
+      if (app.state === STATE.RECORDING && !app.simulationMode) {
+        DualWavRecorder.cleanup();
+        setSafariAudioSession('playback');
+      }
       app.results.push({
         questionIndex: app.currentIndex + 1,
-        question: (app.questions[app.currentIndex].text || '').trim() || `第 ${app.currentIndex + 1} 題`,
+        question: app.questions[app.currentIndex].text || `第 ${app.currentIndex + 1} 題`,
         blob: null,
         blobUrl: null,
         mimeType: '',
+        ext: 'wav',
         durationSec: 0,
         status: 'skipped',
         timestamp: getTimestampString(),
         uploadStatus: 'not_configured',
+        driveUrl: '',
         uploadError: ''
       });
       goToNextOrFinish();
-    });
+    }, 1500);
 
     bindLongPress(els.btnEndEarly, () => {
-      WavRecorder.abort();
-      releaseMicStream();
+      clearAllTimers();
       stopTeacherAudioBuffer();
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
+      if (app.state === STATE.RECORDING && !app.simulationMode) {
+        DualWavRecorder.cleanup();
+        setSafariAudioSession('playback');
+      }
       enterReviewMode();
-    });
+    }, 1500);
 
     /* =========================================================================
-     * 畫面四：完成頁（專屬網址模式隱藏返回首頁，只保留重新作答）
+     * 畫面四：完成頁與錄音檢視
      * ========================================================================= */
     function enterReviewMode() {
       clearAllTimers();
-      WavRecorder.abort();
-      releaseMicStream();
       stopTeacherAudioBuffer();
       setSafariAudioSession('playback');
 
       app.state = STATE.REVIEW;
       switchView(els.viewReview);
 
-      // 專屬直連網址：隱藏「返回首頁」，只保留「🔄 重新作答」按鈕
-      els.btnReturnHome.classList.toggle('hidden', app.isDirectMode);
+      // 單一題組專屬直連網址：隱藏「返回首頁」，只保留「🔄 重新作答」按鈕
+      // 學生專屬入口直連網址：改為「📚 返回我的題組清單」
+      if (app.isDirectMode && !app.isStudentDirectMode) {
+        els.btnReturnHome.classList.add('hidden');
+      } else if (app.isStudentDirectMode) {
+        els.btnReturnHome.textContent = '📚 返回我的題組清單';
+        els.btnReturnHome.classList.remove('hidden');
+      } else {
+        els.btnReturnHome.textContent = '🏠 返回首頁';
+        els.btnReturnHome.classList.remove('hidden');
+      }
 
       playCelebrationSound();
-      setTimeout(() => {
-        if (app.state === STATE.REVIEW) {
-          speakText('全部題目完成晒啦，你好叻呀！');
-        }
-      }, 650);
-
+      setTimeout(() => speakCantonese('全部題目完成晒啦，你好叻呀！'), 600);
       renderReviewList();
     }
 
     function renderReviewList() {
-      const recordedItems = app.results.filter(r => r.status === 'recorded');
-      const uploadedCount = recordedItems.filter(r => r.uploadStatus === 'uploaded').length;
-      const pendingOrErrCount = recordedItems.filter(r => r.uploadStatus === 'pending' || r.uploadStatus === 'error').length;
-      const uploadingCount = recordedItems.filter(r => r.uploadStatus === 'uploading').length;
-      const teacherName = (app.selectedTeacher && app.selectedTeacher.name) || '老師';
-      const hasCloud = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl);
+      const recorded = app.results.filter(r => r.status === 'recorded');
+      const uploaded = recorded.filter(r => r.uploadStatus === 'uploaded').length;
+      const pendingOrErr = recorded.filter(r => r.uploadStatus === 'pending' || r.uploadStatus === 'error').length;
+      const teacherName = app.selectedTeacher ? app.selectedTeacher.name : '老師';
+      const hasCloud = Boolean(app.selectedTeacher && app.selectedTeacher.webAppUrl && !app.selectedTeacher.isDemo);
 
-      els.reviewSummary.textContent = `學生：${app.studentName}・主題：${app.quizTitle}・共 ${app.results.length} 題（已錄音 ${recordedItems.length} 題）`;
+      els.reviewSummary.textContent = `學生：${app.studentName}・${app.quizSubject ? `[${app.quizSubject}] ` : ''}${app.quizTitle}（${teacherName}）`;
 
       if (!hasCloud) {
-        els.reviewCloudStatusText.textContent = '目前為單機示範模式，錄音檔可於下方直接試聽或下載保存。';
+        els.reviewCloudStatus.textContent = '目前為示範模式（僅供本機試聽及下載 WAV 錄音檔）。';
         els.btnRetryAllUploads.classList.add('hidden');
-      } else if (recordedItems.length === 0) {
-        els.reviewCloudStatusText.textContent = '本次練習未產生實體錄音檔。';
+      } else if (recorded.length === 0) {
+        els.reviewCloudStatus.textContent = '本次練習未產生需要上傳的實體錄音。';
         els.btnRetryAllUploads.classList.add('hidden');
-      } else if (uploadingCount > 0) {
-        els.reviewCloudStatusText.textContent = `⏳ 正在將錄音傳送給「${teacherName}」（已完成 ${uploadedCount} / ${recordedItems.length} 題）…`;
-        els.btnRetryAllUploads.classList.add('hidden');
-      } else if (pendingOrErrCount > 0) {
-        els.reviewCloudStatusText.textContent = `⚠️ 已傳送 ${uploadedCount} / ${recordedItems.length} 題，尚有 ${pendingOrErrCount} 題未完成傳送，請點擊右側按鈕重試。`;
+      } else if (pendingOrErr > 0) {
+        els.reviewCloudStatus.textContent = `已送交 ${uploaded} / ${recorded.length} 筆給「${teacherName}」，尚有 ${pendingOrErr} 筆待傳送。`;
         els.btnRetryAllUploads.classList.remove('hidden');
+      } else if (uploaded < recorded.length) {
+        els.reviewCloudStatus.textContent = `⏳ 正在將錄音自動傳送至「${teacherName}」的 Google Drive（${uploaded}/${recorded.length}）…`;
+        els.btnRetryAllUploads.classList.add('hidden');
       } else {
-        els.reviewCloudStatusText.textContent = `✅ 全部 ${uploadedCount} 題錄音已自動傳送至「${teacherName}」的 Google Drive！`;
+        els.reviewCloudStatus.textContent = `✅ 全部 ${uploaded} 筆錄音已自動儲存至「${teacherName}」的 Google Drive！`;
         els.btnRetryAllUploads.classList.add('hidden');
       }
 
       els.recordingsList.innerHTML = '';
       if (app.results.length === 0) {
-        els.recordingsList.innerHTML = '<div class="bg-zinc-900 border border-zinc-700 rounded-3xl p-8 text-center text-zinc-400 text-lg">本次測驗尚未產生作答紀錄。</div>';
+        els.recordingsList.innerHTML = '<div class="bg-zinc-900 border border-zinc-700 rounded-3xl p-8 text-center text-zinc-400 text-lg">本次練習尚未產生作答紀錄。</div>';
         return;
       }
 
       app.results.forEach((item, idx) => {
         const card = document.createElement('div');
-        card.className = 'bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 space-y-3';
+        card.className = 'bg-zinc-900 border-2 border-zinc-700 rounded-3xl p-5 sm:p-6 space-y-3';
 
-        const mime = item.mimeType || 'audio/wav';
-        const ext = mime.includes('wav') ? 'wav' : (mime.includes('webm') ? 'webm' : 'm4a');
         const qNum = String(item.questionIndex).padStart(2, '0');
-        const safeName = app.studentName.replace(/[\\/:*?"<>|]/g, '_');
-        const fileName = `${safeName}_Q${qNum}_${item.timestamp}.${ext}`;
+        const safeStu = app.studentName.replace(/[\\/:*?"<>|]/g, '_');
+        const dlName = `${safeStu}_Q${qNum}_${item.timestamp}.${item.ext || 'wav'}`;
 
         let badgeHtml = '';
         if (item.status === 'recorded' && hasCloud) {
           if (item.uploadStatus === 'uploaded') {
-            badgeHtml = '<span class="bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold text-xs px-3 py-1.5 rounded-xl">✅ 已傳送給老師</span>';
+            badgeHtml = `<span class="bg-emerald-950 text-emerald-300 border border-emerald-700 text-xs font-bold px-3 py-1 rounded-xl">✅ 已送交給 ${escapeHtml(teacherName)}</span>`;
           } else if (item.uploadStatus === 'uploading') {
-            badgeHtml = '<span class="bg-sky-950 text-sky-300 border border-sky-700 font-bold text-xs px-3 py-1.5 rounded-xl animate-pulse">⏳ 傳送中…</span>';
+            badgeHtml = `<span class="bg-sky-950 text-sky-300 border border-sky-700 text-xs font-bold px-3 py-1 rounded-xl animate-pulse">⏳ 上傳中…</span>`;
           } else if (item.uploadStatus === 'error') {
-            badgeHtml = `<button type="button" data-idx="${idx}" class="btn-retry-single bg-red-950 hover:bg-red-900 text-red-300 border border-red-700 font-bold text-xs px-3 py-1.5 rounded-xl">❌ 傳送失敗（點此重試）</button>`;
+            badgeHtml = `<button type="button" data-retry="${idx}" class="btn-retry-one bg-red-950 hover:bg-red-900 text-red-300 border border-red-700 text-xs font-bold px-3 py-1 rounded-xl">❌ 重試上傳</button>`;
           } else {
-            badgeHtml = `<button type="button" data-idx="${idx}" class="btn-retry-single bg-zinc-800 hover:bg-zinc-700 text-yellow-400 border border-yellow-400/50 font-bold text-xs px-3 py-1.5 rounded-xl">☁️ 傳送給老師</button>`;
+            badgeHtml = `<button type="button" data-retry="${idx}" class="btn-retry-one bg-zinc-800 hover:bg-zinc-700 text-yellow-400 border border-yellow-400/50 text-xs font-bold px-3 py-1 rounded-xl">☁️ 立即上傳</button>`;
           }
         }
 
@@ -2269,27 +2655,30 @@
           bodyHtml = `
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <audio controls src="${item.blobUrl}" class="flex-1 h-12 rounded-xl"></audio>
-              <a href="${item.blobUrl}" download="${fileName}"
-                class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 font-bold text-sm px-4 py-3 rounded-2xl text-center shrink-0">
-                ⬇️ 下載音檔
+              <a href="${item.blobUrl}" download="${escapeHtml(dlName)}"
+                class="bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-sm px-5 py-3 rounded-2xl text-center shrink-0 transition">
+                ⬇️ 下載 WAV
               </a>
             </div>
             <div class="text-xs text-zinc-400">
               長度：${formatMMSS(item.durationSec)}
+              ${item.lowVolumeWarning ? '<span class="text-amber-400 ml-2">⚠️ 錄音音量偏低</span>' : ''}
               ${item.uploadError ? `<span class="text-red-400 ml-2">錯誤：${escapeHtml(item.uploadError)}</span>` : ''}
             </div>
           `;
         } else if (item.status === 'simulated') {
           bodyHtml = `<div class="bg-purple-950/50 border border-purple-700 text-purple-200 rounded-2xl px-4 py-3 text-sm">模擬錄音完成（長度：${formatMMSS(item.durationSec)}）</div>`;
+        } else if (item.status === 'empty_error') {
+          bodyHtml = `<div class="bg-red-950/50 border border-red-700 text-red-200 rounded-2xl px-4 py-3 text-sm">此題麥克風未收到聲音資料。</div>`;
         } else {
-          bodyHtml = '<div class="bg-zinc-800 text-zinc-400 rounded-2xl px-4 py-3 text-sm">此題已跳過，未錄製語音。</div>';
+          bodyHtml = `<div class="bg-zinc-800 text-zinc-400 rounded-2xl px-4 py-3 text-sm">此題已跳過。</div>`;
         }
 
         card.innerHTML = `
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <span class="inline-block bg-zinc-800 text-yellow-400 font-bold text-xs px-2.5 py-1 rounded-lg mb-1.5">第 ${item.questionIndex} 題</span>
-              <h3 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(item.question)}</h3>
+              <span class="inline-block bg-zinc-800 text-yellow-400 font-bold text-xs px-3 py-1 rounded-lg mb-1.5">第 ${item.questionIndex} 題</span>
+              <h3 class="text-lg sm:text-2xl font-bold text-white">${escapeHtml(item.question)}</h3>
             </div>
             <div>${badgeHtml}</div>
           </div>
@@ -2298,10 +2687,10 @@
         els.recordingsList.appendChild(card);
       });
 
-      els.recordingsList.querySelectorAll('.btn-retry-single').forEach(btn => {
+      els.recordingsList.querySelectorAll('.btn-retry-one').forEach(btn => {
         btn.addEventListener('click', e => {
-          const idx = Number(e.currentTarget.dataset.idx);
-          if (app.results[idx]) uploadResultToTeacherCloud(app.results[idx]);
+          const item = app.results[Number(e.currentTarget.dataset.retry)];
+          if (item) uploadResultToTeacherDrive(item);
         });
       });
     }
@@ -2309,32 +2698,17 @@
     els.btnRetryAllUploads.addEventListener('click', () => {
       app.results.forEach(item => {
         if (item.status === 'recorded' && (item.uploadStatus === 'pending' || item.uploadStatus === 'error')) {
-          uploadResultToTeacherCloud(item);
+          uploadResultToTeacherDrive(item);
         }
       });
     });
 
-    function cleanupReviewAudioUrls() {
-      app.results.forEach(r => {
-        if (r.blobUrl) {
-          try { URL.revokeObjectURL(r.blobUrl); } catch (e) {}
-        }
-      });
-      app.results = [];
-    }
-
-    // 🔄 重新作答（使用同一老師、題組與學生直接重考）
-    els.btnRedoQuiz.addEventListener('click', () => {
-      clearAllTimers();
-      stopTeacherAudioBuffer();
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
-      cleanupReviewAudioUrls();
+    // 🔄 重新作答（使用同一老師、題組與學生重新開考）
+    els.btnRetakeQuiz.addEventListener('click', () => {
       prepareAndLaunch(app.simulationMode);
     });
 
-    // 🏠 返回首頁（僅非專屬直連網址顯示）
+    // 🏠 返回首頁（學生專屬直連模式則返回該生跨老師題組清單）
     els.btnReturnHome.addEventListener('click', () => {
       clearAllTimers();
       stopTeacherAudioBuffer();
@@ -2342,8 +2716,13 @@
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
       cleanupReviewAudioUrls();
-      app.state = STATE.TEACHERS;
-      switchView(els.viewTeachers);
+      if (app.isStudentDirectMode) {
+        app.state = STATE.STUDENT_SETS;
+        switchView(els.viewStudentSets);
+      } else {
+        app.state = STATE.HOME;
+        switchView(els.viewHome);
+      }
     });
 
     /* =========================================================================
@@ -2362,7 +2741,7 @@
       safeSetStorage(STORAGE_KEY_HUB, val);
       els.hubSettingModal.classList.add('hidden');
       showToast(val ? '✅ 已更新學校總控台網址，正在重新連線…' : '已切換回單機示範模式');
-      loadTeachersList();
+      loadHomeSchoolData();
     });
 
     els.btnClearHubModal.addEventListener('click', () => {
@@ -2371,7 +2750,7 @@
       safeSetStorage(STORAGE_KEY_HUB, '');
       els.hubSettingModal.classList.add('hidden');
       showToast('已切換為單機示範模式');
-      loadTeachersList();
+      loadHomeSchoolData();
     });
 
     /* =========================================================================
@@ -2399,14 +2778,24 @@
       const pStudent = (params.get('student') || '').trim();
       const pDirect = params.get('direct') === '1';
 
-      if (pDirect || (pTeacher && pSet)) {
+      if (pTeacher && pSet) {
+        // 單一題組專屬直連（直接進一鍵開考）
         app.isDirectMode = true;
+        app.isStudentDirectMode = false;
         app.directParams = { teacher: pTeacher, set: pSet, student: pStudent };
+        launchDirectModeFlow();
+      } else if (pDirect && pStudent) {
+        // 學生專屬入口直連（直接顯示該生名下所有跨老師與科目題組）
+        app.isDirectMode = true;
+        app.isStudentDirectMode = true;
+        app.directParams = { teacher: '', set: '', student: pStudent };
         launchDirectModeFlow();
       } else {
         app.isDirectMode = false;
-        switchView(els.viewTeachers);
-        loadTeachersList();
+        app.isStudentDirectMode = false;
+        app.state = STATE.HOME;
+        switchView(els.viewHome);
+        loadHomeSchoolData();
       }
     };
   </script>
