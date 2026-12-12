@@ -205,7 +205,7 @@
       <button id="btnStartStudentQuiz" type="button"
         class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl sm:text-3xl py-6 px-8 rounded-3xl shadow-2xl transition active:scale-[0.98] flex items-center justify-center gap-3">
         <span>🚀</span>
-        <span>開始測驗（香港粵語・單鍵作答）</span>
+        <span>開始答題</span>
       </button>
       <div class="flex flex-col sm:flex-row gap-2.5">
         <button id="btnStartStudentSim" type="button"
@@ -293,12 +293,12 @@
         ⏳ 正在下載老師真人錄音…
       </div>
 
-      <!-- 啟動測驗大按鈕 -->
+      <!-- 啟動答題大按鈕 -->
       <div class="space-y-3 pt-2 pb-6">
         <button id="btnStartQuiz" type="button"
           class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-2xl sm:text-3xl py-6 px-8 rounded-3xl shadow-2xl transition active:scale-[0.98] flex items-center justify-center gap-3">
           <span>🚀</span>
-          <span>開始測驗（香港粵語・單鍵作答）</span>
+          <span>開始答題</span>
         </button>
         <button id="btnStartSimDirect" type="button"
           class="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-base py-3.5 px-6 rounded-2xl transition">
@@ -318,7 +318,7 @@
       <div id="directLoadingText" class="text-2xl font-extrabold text-yellow-400">正在連線載入專屬練習…</div>
     </div>
 
-    <!-- 就緒畫面：超大「開始測驗」按鈕 -->
+    <!-- 就緒畫面：超大「開始答題」按鈕 -->
     <div id="directReadyBox" class="hidden w-full space-y-6">
       <div class="bg-zinc-900 border-2 border-yellow-400/80 rounded-3xl p-6 sm:p-8 space-y-3 shadow-2xl">
         <span class="inline-block bg-yellow-400 text-black font-extrabold text-xs px-3 py-1 rounded-full">
@@ -344,7 +344,7 @@
       <button id="btnDirectStartQuiz" type="button"
         class="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-3xl sm:text-4xl py-8 px-8 rounded-3xl shadow-2xl border-4 border-white transition active:scale-[0.97] flex items-center justify-center gap-4">
         <span>▶️</span>
-        <span>開始測驗</span>
+        <span>開始答題</span>
       </button>
 
       <button id="btnDirectSimStart" type="button"
@@ -398,7 +398,7 @@
           <span class="hold-fill absolute inset-y-0 left-0 w-0 bg-amber-500/40 pointer-events-none"></span>
           <span class="relative z-10">⏭️ 跳題 (長按)</span>
         </button>
-        <button id="btnEndEarly" type="button" title="長按 1.5 秒結束測驗"
+        <button id="btnEndEarly" type="button" title="長按 1.5 秒結束答題"
           class="relative overflow-hidden bg-zinc-900 hover:bg-red-900/60 text-red-400 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl border border-red-900/60 select-none">
           <span class="hold-fill absolute inset-y-0 left-0 w-0 bg-red-500/50 pointer-events-none"></span>
           <span class="relative z-10">⏹️ 結束 (長按)</span>
@@ -660,7 +660,7 @@
       isStudentDirectMode: false,
       directParams: { teacher: '', set: '', student: '' },
 
-      // 測驗執行參數
+      // 答題執行參數
       studentName: '',
       quizTitle: '',
       quizSubject: '',
@@ -2098,7 +2098,7 @@
     }
 
     /* =========================================================================
-     * 預載老師真人錄音（IndexedDB 快取）與啟動測驗（iPad 同步權限解鎖）
+     * 預載老師真人錄音（IndexedDB 快取）與啟動答題（iPad 同步權限解鎖）
      * ========================================================================= */
     async function preloadTeacherAudioForSet(setObj, teacherObj, progressEl) {
       if (!setObj || !teacherObj || !teacherObj.webAppUrl) return;
@@ -2188,7 +2188,7 @@
         }
       }
 
-      // 3. 寫入測驗快照
+      // 3. 寫入答題快照
       const rawName = (app.entrySource === 'student' && app.state === STATE.STUDENT_SETS)
         ? app.studentName
         : (els.inputStudentName.value || els.inputDirectMissingStudent.value || app.studentName || '').trim();
