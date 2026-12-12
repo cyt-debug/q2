@@ -43,6 +43,7 @@
     <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl my-auto">
       <div class="text-2xl sm:text-3xl font-extrabold text-yellow-400">⚠️ 無法存取麥克風</div>
       <p id="micModalReason" class="text-white text-base sm:text-lg leading-relaxed"></p>
+      <div id="micModalDiag" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-mono text-amber-300 break-all"></div>
       <div class="bg-black/60 border border-zinc-700 rounded-2xl p-4 text-xs sm:text-sm text-zinc-300 space-y-1.5">
         <div class="font-extrabold text-yellow-300">iPad 常見排解檢查：</div>
         <div>1. 請確認使用 <strong>Safari</strong> 開啟（勿直接在 WhatsApp / LINE / 檔案 App 內建瀏覽器開啟）。</div>
@@ -50,12 +51,16 @@
         <div>3. iPad「設定」→「Safari」→「麥克風」設為「允許」或「詢問」。</div>
       </div>
       <div class="flex flex-col sm:flex-row gap-3 pt-1">
+        <button id="btnRetryMicFromModal" type="button"
+          class="flex-1 bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-base sm:text-lg py-4 px-5 rounded-2xl transition active:scale-95">
+          🔄 重新嘗試存取麥克風
+        </button>
         <button id="btnStartSimFromModal" type="button"
-          class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-lg py-4 px-5 rounded-2xl transition active:scale-95">
+          class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-base sm:text-lg py-4 px-5 rounded-2xl transition active:scale-95">
           🧪 改以模擬模式開始
         </button>
         <button id="btnCloseMicModal" type="button"
-          class="sm:w-32 bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-base py-4 px-5 rounded-2xl transition active:scale-95">
+          class="sm:w-28 bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-base py-4 px-5 rounded-2xl transition active:scale-95">
           返回
         </button>
       </div>
@@ -522,7 +527,7 @@
     // =========================================================================
     // 🏫 學校管理員設定區：貼上「學校總控台 Web App URL」後，全校 iPad 免設定自動連線
     // =========================================================================
-    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbzlaxZuKLeaUPcHxNzMZ7Kp6okzzJhBPbzIQLoKhK5WVtdCTQxyhvHQhZ_VllnmxlLXsQ/exec';
+    const DEFAULT_MASTER_HUB_URL = 'https://script.google.com/macros/s/AKfycbw54wfto-6PQICSBDb_tuNgsJ5uI3l63Q8wt7H7DavE2c92oQ0lvcoqBcvorJYM-050yQ/exec';
 
     const STORAGE_KEY_HUB = 'sen_quiz_master_hub_url_v3';
 
@@ -688,6 +693,8 @@
       toastMessage: document.getElementById('toastMessage'),
       micModal: document.getElementById('micModal'),
       micModalReason: document.getElementById('micModalReason'),
+      micModalDiag: document.getElementById('micModalDiag'),
+      btnRetryMicFromModal: document.getElementById('btnRetryMicFromModal'),
       btnStartSimFromModal: document.getElementById('btnStartSimFromModal'),
       btnCloseMicModal: document.getElementById('btnCloseMicModal'),
 
@@ -965,7 +972,8 @@
     function setSafariAudioSession(mode) {
       try {
         if (navigator.audioSession && 'type' in navigator.audioSession) {
-          navigator.audioSession.type = mode; // 'playback' | 'play-and-record'
+          // 避免使用 'playback'（iPadOS 會封鎖後續麥克風輸入），非錄音時一律切回 'auto'
+          navigator.audioSession.type = mode; // 'auto' | 'play-and-record'
         }
       } catch (e) {}
     }
@@ -1237,22 +1245,20 @@
         return list.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
       },
 
-      async start() {
-        this.cleanup();
+      /** 必須在使用者點擊／按鍵的同步呼叫堆疊中優先呼叫，避免 iPad Safari 判定手勢失效 */
+      requestMicSync() {
         setSafariAudioSession('play-and-record');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          return Promise.reject(new Error('瀏覽器不支援麥克風 API'));
+        }
+        return navigator.mediaDevices.getUserMedia({ audio: true });
+      },
 
+      async attachStream(stream) {
+        this.cleanup();
         const ctx = ensureAudioContext();
         if (ctx && ctx.state === 'suspended') {
           await ctx.resume().catch(() => {});
-        }
-
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-          });
-        } catch (e) {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         }
 
         this.stream = stream;
@@ -1342,7 +1348,7 @@
         const sampleRate = this.sampleRate;
         const peakAmp = this.peakAmp;
         this.cleanup();
-        setSafariAudioSession('playback');
+        setSafariAudioSession('auto');
 
         // 優先使用 PCM 引擎結果（只要有真實非零取樣）
         const totalSamples = pcmChunks.reduce((sum, c) => sum + c.length, 0);
@@ -1992,34 +1998,43 @@
         return;
       }
 
-      // 1. 先收起 iPad 虛擬鍵盤（避免鍵盤搶佔音訊焦點）
-      if (document.activeElement && typeof document.activeElement.blur === 'function') {
-        document.activeElement.blur();
-      }
-
-      // 2. 在點擊手勢內同步解鎖 AudioContext 與麥克風權限
-      ensureAudioContext();
-      let micReleaseTime = 0;
-
+      // 1. 最優先在點擊手勢的同步流程內發起麥克風權限請求（務必在 AudioContext 與 blur 之前）
+      let micPromise = null;
       if (!isSimMode) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          els.micModalReason.textContent = '目前瀏覽器不支援麥克風錄音（請確認使用 https:// 網址並以 Safari 開啟）。';
-          els.micModal.classList.remove('hidden');
+          showMicErrorModal('目前瀏覽器不支援麥克風錄音（請確認使用 https:// 網址並以 Safari 開啟）。');
           return;
         }
+        setSafariAudioSession('play-and-record');
         try {
-          const testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          // 驗證權限成功後立即釋放軌道並切回 playback，確保第 1 題香港粵語大聲朗讀
-          testStream.getTracks().forEach(t => t.stop());
-          setSafariAudioSession('playback');
-          micReleaseTime = Date.now();
-        } catch (err) {
-          els.micModalReason.textContent = `無法取得麥克風權限（錯誤代碼：${err.name || 'UnknownError'} — ${err.message || '權限遭拒或環境不支援'}）。`;
-          els.micModal.classList.remove('hidden');
+          micPromise = navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (syncErr) {
+          showMicErrorModal(`無法取得麥克風權限（錯誤代碼：${syncErr.name || 'Error'} — ${syncErr.message || '呼叫失敗'}）。`);
           return;
         }
       } else {
-        setSafariAudioSession('playback');
+        setSafariAudioSession('auto');
+      }
+
+      // 2. 在同一個點擊手勢內同步解鎖 AudioContext，再收起虛擬鍵盤
+      ensureAudioContext();
+      if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+        try { document.activeElement.blur(); } catch (e) {}
+      }
+
+      let micReleaseTime = 0;
+      if (!isSimMode && micPromise) {
+        try {
+          const testStream = await micPromise;
+          // 確認授權成功後立即釋放軌道並切回 auto，讓第 1 題香港粵語可大聲透過揚聲器朗讀
+          testStream.getTracks().forEach(t => t.stop());
+          setSafariAudioSession('auto');
+          micReleaseTime = Date.now();
+        } catch (err) {
+          setSafariAudioSession('auto');
+          showMicErrorModal(`無法取得麥克風權限（錯誤代碼：${err.name || 'UnknownError'} — ${err.message || '權限遭拒或環境不支援'}）。`);
+          return;
+        }
       }
 
       // 3. 寫入測驗快照
@@ -2053,6 +2068,15 @@
       beginQuizSession();
     }
 
+    function showMicErrorModal(reasonText) {
+      els.micModalReason.textContent = reasonText;
+      const inIframe = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+      const audioSess = (navigator.audioSession && navigator.audioSession.type) ? navigator.audioSession.type : 'N/A';
+      els.micModalDiag.textContent = `診斷：協定=${location.protocol}｜安全環境=${window.isSecureContext}｜內嵌頁框=${inIframe}｜AudioSession=${audioSess}`;
+      els.micModalDiag.classList.remove('hidden');
+      els.micModal.classList.remove('hidden');
+    }
+
     els.btnStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
     els.btnStartSimDirect.addEventListener('click', () => prepareAndLaunch(true));
     els.btnStartStudentQuiz.addEventListener('click', () => prepareAndLaunch(false));
@@ -2060,6 +2084,10 @@
     els.btnDirectStartQuiz.addEventListener('click', () => prepareAndLaunch(false));
     els.btnDirectSimStart.addEventListener('click', () => prepareAndLaunch(true));
 
+    els.btnRetryMicFromModal.addEventListener('click', () => {
+      els.micModal.classList.add('hidden');
+      prepareAndLaunch(false);
+    });
     els.btnStartSimFromModal.addEventListener('click', () => {
       els.micModal.classList.add('hidden');
       prepareAndLaunch(true);
@@ -2117,7 +2145,7 @@
     function startQuestion(index, isReminder = false) {
       clearAllTimers();
       stopTeacherAudioBuffer();
-      setSafariAudioSession('playback');
+      setSafariAudioSession('auto');
 
       app.currentIndex = index;
       app.state = STATE.READING;
@@ -2215,6 +2243,12 @@
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
 
+      // 最優先在點擊／按鍵手勢內同步發起麥克風請求（先於 playDingSound 與任何 await）
+      let micPromise = null;
+      if (!app.simulationMode) {
+        micPromise = DualWavRecorder.requestMicSync();
+      }
+
       app.state = STATE.RECORDING;
       app.recElapsedSec = 0;
       app.isDebouncing = true;
@@ -2258,11 +2292,18 @@
         }
       }, 1000);
 
-      if (!app.simulationMode) {
+      if (!app.simulationMode && micPromise) {
         try {
-          await DualWavRecorder.start();
+          const stream = await micPromise;
+          if (app.state !== STATE.RECORDING) {
+            stream.getTracks().forEach(t => t.stop());
+            setSafariAudioSession('auto');
+            return;
+          }
+          await DualWavRecorder.attachStream(stream);
         } catch (err) {
           console.error('啟動麥克風錄音失敗', err);
+          setSafariAudioSession('auto');
           showToast(`⚠️ 麥克風啟動失敗（${err.name || err.message}），此題改用模擬紀錄。`, 4000);
           app.simulationMode = true;
           els.simModeBadge.classList.remove('hidden');
@@ -2537,7 +2578,7 @@
       }
       if (app.state === STATE.RECORDING && !app.simulationMode) {
         DualWavRecorder.cleanup();
-        setSafariAudioSession('playback');
+        setSafariAudioSession('auto');
       }
       app.results.push({
         questionIndex: app.currentIndex + 1,
@@ -2564,7 +2605,7 @@
       }
       if (app.state === STATE.RECORDING && !app.simulationMode) {
         DualWavRecorder.cleanup();
-        setSafariAudioSession('playback');
+        setSafariAudioSession('auto');
       }
       enterReviewMode();
     }, 1500);
@@ -2575,7 +2616,7 @@
     function enterReviewMode() {
       clearAllTimers();
       stopTeacherAudioBuffer();
-      setSafariAudioSession('playback');
+      setSafariAudioSession('auto');
 
       app.state = STATE.REVIEW;
       switchView(els.viewReview);
