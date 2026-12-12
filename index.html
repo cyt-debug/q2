@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  <!-- ==================== 隱藏系統設定彈窗（修改學校總控台網址需 PIN 0000） ==================== -->
+  <!-- ==================== 隱藏系統設定彈窗（修改學校總控台網址需 PIN） ==================== -->
   <div id="hubSettingModal" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4">
     <div class="bg-zinc-900 border-2 border-yellow-400 rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -84,7 +84,7 @@
         </div>
         <div>
           <label for="inputHubModalPin" class="block text-sm font-bold text-amber-300 mb-1.5">
-            🔒 管理員 PIN 碼（預設 0000）
+            🔒 管理員 PIN 碼
           </label>
           <input id="inputHubModalPin" type="password" inputmode="numeric" maxlength="4" placeholder="請輸入 4 位數 PIN 碼"
             class="w-full bg-black border-2 border-zinc-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-center text-xl font-mono tracking-[0.4em] text-white outline-none" />
@@ -2947,7 +2947,7 @@
     });
 
     /* =========================================================================
-     * 隱藏系統設定視窗（長按右下角 2 秒開啟，修改總控台網址需輸入 PIN 0000）
+     * 隱藏系統設定視窗（長按右下角 2 秒開啟，修改總控台網址需輸入 PIN）
      * ========================================================================= */
     bindLongPress(els.btnHiddenHubSetting, () => {
       els.inputHubModalUrl.value = app.masterHubUrl || '';
