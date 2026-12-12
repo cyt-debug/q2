@@ -459,7 +459,13 @@
 
       <!-- 題目文字卡片（給協助成人一眼掌握任務） -->
       <div class="w-full max-w-3xl bg-zinc-900/90 border-2 border-zinc-700 rounded-3xl p-6 sm:p-8">
-        <div class="text-xs sm:text-sm font-bold text-zinc-400 mb-2 uppercase tracking-widest">當前題目</div>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="text-xs sm:text-sm font-bold text-zinc-400 uppercase tracking-widest">當前題目</div>
+          <button id="btnTapSpeakQ" type="button"
+            class="bg-yellow-400/15 hover:bg-yellow-400/25 border border-yellow-400/60 text-yellow-300 font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-xl transition active:scale-95">
+            🔊 朗讀題目
+          </button>
+        </div>
         <p id="currentQuestionText" class="text-2xl sm:text-4xl font-extrabold text-white leading-snug">
           題目載入中…
         </p>
@@ -671,6 +677,8 @@
       // 音訊與錄音物件
       audioCtx: null,
       currentUtterance: null,
+      unlockUtterance: null,
+      speakSeqId: 0,
       currentAudioSource: null,
       currentHtmlAudio: null,
       teacherAudioBlobs: new Map(), // fileId -> Blob
@@ -785,6 +793,7 @@
       recTimer: document.getElementById('recTimer'),
       recMaxLabel: document.getElementById('recMaxLabel'),
       micLevelStatus: document.getElementById('micLevelStatus'),
+      btnTapSpeakQ: document.getElementById('btnTapSpeakQ'),
       currentQuestionText: document.getElementById('currentQuestionText'),
       btnToggleSimKey: document.getElementById('btnToggleSimKey'),
       simKeyContainer: document.getElementById('simKeyContainer'),
@@ -984,45 +993,13 @@
       if (!app.audioCtx || app.audioCtx.state === 'closed') {
         app.audioCtx = new AudioCtx();
       }
-      if (app.audioCtx.state === 'suspended') {
+      // iPadOS Safari 在麥克風啟動／結束後會進入 'interrupted' 狀態，不能只判斷 'suspended'
+      if (app.audioCtx.state !== 'running') {
         app.audioCtx.resume().catch(() => {});
       }
       return app.audioCtx;
     }
-
-    function playTone(freqStart, freqEnd, durationSec, type = 'sine', volume = 0.32, delaySec = 0) {
-      const ctx = ensureAudioContext();
-      if (!ctx) return;
-      try {
-        const start = ctx.currentTime + delaySec;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freqStart, start);
-        if (freqEnd && freqEnd !== freqStart) {
-          osc.frequency.exponentialRampToValueAtTime(freqEnd, start + Math.min(0.2, durationSec * 0.6));
-        }
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + durationSec);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + durationSec + 0.02);
-      } catch (e) {}
-    }
-
-    function playDingSound() { playTone(880, 1318.5, 0.42, 'sine', 0.35, 0); }
-    function playDongSound() { playTone(523.25, 329.63, 0.46, 'triangle', 0.36, 0); }
-    function playReminderChime() {
-      playTone(587.33, 587.33, 0.32, 'sine', 0.24, 0);
-      playTone(659.25, 659.25, 0.35, 'sine', 0.24, 0.18);
-    }
-    function playCelebrationSound() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, f, 0.42, 'sine', 0.26, i * 0.13));
-    }
-
-    /** 嚴格篩選香港粵語系統語音（明確排除國語／普通話 zh-TW、zh-CN） */
+    /** 嚴格篩選香港粵語系統語音（明確排除國語／普通話 zh-TW、zh-CN 與易靜音的 Siri 語音） */
     function findHKCantoneseVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
@@ -1046,62 +1023,149 @@
       const hkVoices = voices.filter(isCantonese);
       if (hkVoices.length === 0) return null;
 
-      // 優先選擇蘋果香港粵語 Sinji / 增強版語音
-      return hkVoices.find(v => /sin-?ji|enhanced|premium/i.test(v.name || '')) || hkVoices[0];
+      // 優先選擇本機標準香港粵語 Sinji / Sin-Ji（避開部分 iPadOS WebKit 中無聲的 Siri 或趣味語音）
+      const nonSiri = hkVoices.filter(v => !/siri|novelty|bubbles|zarvox|trinoids/i.test(v.name || ''));
+      const pool = nonSiri.length > 0 ? nonSiri : hkVoices;
+      const localPool = pool.filter(v => v.localService !== false);
+      const preferred = localPool.length > 0 ? localPool : pool;
+
+      return preferred.find(v => /^sin-?ji$/i.test((v.name || '').trim()))
+        || preferred.find(v => /sin-?ji/i.test(v.name || ''))
+        || preferred[0];
     }
 
-    function speakCantonese(text, onEndCallback) {
+    /** 必須在使用者點擊手勢內同步呼叫，解鎖 iPad Safari 非同步朗讀權限 */
+    function unlockCantoneseSpeechSync() {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.resume();
+        const prime = new SpeechSynthesisUtterance(' ');
+        prime.lang = 'zh-HK';
+        const hkVoice = findHKCantoneseVoice();
+        if (hkVoice) prime.voice = hkVoice;
+        prime.volume = 0;
+        prime.rate = 2.0;
+        app.unlockUtterance = prime;
+        window.speechSynthesis.speak(prime);
+      } catch (e) {}
+    }
+
+    function speakCantonese(text, onEndCallback, options = {}) {
       clearTimeout(app.ttsFallbackTimerId);
+      const seq = ++app.speakSeqId;
+      const syncImmediate = Boolean(options.syncImmediate);
 
       if (!('speechSynthesis' in window)) {
-        if (onEndCallback) setTimeout(onEndCallback, 1200);
+        if (onEndCallback) setTimeout(() => { if (seq === app.speakSeqId) onEndCallback(); }, 1200);
         return;
       }
 
-      try {
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-          window.speechSynthesis.cancel();
+      const runSpeak = (attempt = 0) => {
+        if (seq !== app.speakSeqId) return;
+
+        let needDelayAfterCancel = false;
+        try {
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+            needDelayAfterCancel = !syncImmediate;
+          }
+          window.speechSynthesis.resume();
+        } catch (e) {}
+
+        const dispatchUtterance = () => {
+          if (seq !== app.speakSeqId) return;
+
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'zh-HK';
+          utter.rate = app.speechRate;
+          utter.pitch = 1.0;
+          utter.volume = 1.0;
+
+          // 第 1 次嘗試指定香港粵語語音；若重試則不強制 voice 改由 iOS 依 zh-HK 自動派發
+          const hkVoice = attempt === 0 ? findHKCantoneseVoice() : null;
+          if (hkVoice) {
+            utter.voice = hkVoice;
+            els.cantoneseHintBanner.classList.add('hidden');
+          } else if (attempt === 0) {
+            const allVoices = window.speechSynthesis.getVoices() || [];
+            if (allVoices.length > 0) {
+              els.cantoneseHintBanner.classList.remove('hidden');
+            }
+          }
+
+          let finished = false;
+          let started = false;
+          let startWatchTimer = null;
+
+          const finish = () => {
+            if (finished || seq !== app.speakSeqId) return;
+            finished = true;
+            clearTimeout(startWatchTimer);
+            clearTimeout(app.ttsFallbackTimerId);
+            if (onEndCallback) onEndCallback();
+          };
+
+          utter.onstart = () => {
+            if (seq !== app.speakSeqId) return;
+            started = true;
+            clearTimeout(startWatchTimer);
+          };
+
+          utter.onend = finish;
+
+          utter.onerror = ev => {
+            if (finished || seq !== app.speakSeqId) return;
+            const errCode = (ev && ev.error) || '';
+            if (errCode === 'canceled' || errCode === 'interrupted') {
+              return;
+            }
+            if (errCode === 'not-allowed') {
+              showToast('🔊 請輕觸題目右上角的「朗讀題目」按鈕啟動聲音', 3500);
+              finish();
+              return;
+            }
+            // 若因麥克風剛釋放造成 audio-busy 或語音失敗，自動延遲重試一次
+            if (attempt === 0) {
+              clearTimeout(startWatchTimer);
+              clearTimeout(app.ttsFallbackTimerId);
+              setTimeout(() => runSpeak(1), 420);
+              return;
+            }
+            finish();
+          };
+
+          app.currentUtterance = utter;
+          try {
+            window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            finish();
+            return;
+          }
+
+          // 若 1.4 秒內 iPadOS 仍未實際開聲且未在朗讀，自動重試一次（免去純等逾時）
+          if (attempt === 0) {
+            startWatchTimer = setTimeout(() => {
+              if (!started && !finished && seq === app.speakSeqId && !window.speechSynthesis.speaking) {
+                clearTimeout(app.ttsFallbackTimerId);
+                runSpeak(1);
+              }
+            }, 1400);
+          }
+
+          const estimatedMs = Math.max(4200, text.length * 480 + 2500);
+          app.ttsFallbackTimerId = setTimeout(finish, estimatedMs);
+        };
+
+        if (needDelayAfterCancel) {
+          // 避開 iPad Safari 同刻呼叫 cancel() + speak() 會把新語音一併取消的系統限制
+          setTimeout(dispatchUtterance, 90);
+        } else {
+          dispatchUtterance();
         }
-      } catch (e) {}
-
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'zh-HK';
-      utter.rate = app.speechRate;
-      utter.pitch = 1.0;
-      utter.volume = 1.0;
-
-      const hkVoice = findHKCantoneseVoice();
-      if (hkVoice) {
-        utter.voice = hkVoice;
-        els.cantoneseHintBanner.classList.add('hidden');
-      } else {
-        const allVoices = window.speechSynthesis.getVoices() || [];
-        if (allVoices.length > 0) {
-          els.cantoneseHintBanner.classList.remove('hidden');
-        }
-      }
-
-      let finished = false;
-      const done = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(app.ttsFallbackTimerId);
-        if (onEndCallback) onEndCallback();
       };
 
-      utter.onend = done;
-      utter.onerror = done;
-
-      app.currentUtterance = utter;
-      try {
-        window.speechSynthesis.speak(utter);
-      } catch (e) {
-        done();
-        return;
-      }
-
-      const estimatedMs = Math.max(3800, text.length * 460 + 2200);
-      app.ttsFallbackTimerId = setTimeout(done, estimatedMs);
+      runSpeak(0);
     }
 
     function stopTeacherAudioBuffer() {
@@ -1131,7 +1195,7 @@
 
       if (ctx) {
         try {
-          if (ctx.state === 'suspended') await ctx.resume();
+          if (ctx.state !== 'running') await ctx.resume();
           const arrayBuf = await blob.arrayBuffer();
           const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
           const src = ctx.createBufferSource();
@@ -2015,9 +2079,9 @@
       } else {
         setSafariAudioSession('auto');
       }
-
-      // 2. 在同一個點擊手勢內同步解鎖 AudioContext，再收起虛擬鍵盤
+      // 2. 在同一個點擊手勢內同步解鎖 AudioContext 與香港粵語 SpeechSynthesis，再收起虛擬鍵盤
       ensureAudioContext();
+      unlockCantoneseSpeechSync();
       if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
         try { document.activeElement.blur(); } catch (e) {}
       }
@@ -2060,9 +2124,11 @@
 
       if (micReleaseTime > 0) {
         const elapsed = Date.now() - micReleaseTime;
-        if (elapsed < 380) {
-          await new Promise(r => setTimeout(r, 380 - elapsed));
+        if (elapsed < 520) {
+          await new Promise(r => setTimeout(r, 520 - elapsed));
         }
+        // 釋放麥克風後重新喚醒 AudioContext（解除 iPad Safari 'interrupted' 狀態）
+        ensureAudioContext();
       }
 
       beginQuizSession();
@@ -2435,15 +2501,16 @@
       els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-emerald-400 tracking-wide';
       els.statusSubtext.textContent = '準備進入下一題…';
 
-      // 等待音訊通道切回揚聲器後再播放粵語鼓勵
+      // 等待 iPadOS 音訊通道從麥克風穩定切回揚聲器後再播放粵語鼓勵
       setTimeout(() => {
         if (app.state !== STATE.SAVED) return;
+        ensureAudioContext();
         speakCantonese('做得好！', () => {
           setTimeout(() => {
             if (app.state === STATE.SAVED) goToNextOrFinish();
           }, 480);
         });
-      }, 360);
+      }, 520);
     }
 
     function goToNextOrFinish() {
@@ -2563,6 +2630,48 @@
       }
       startQuestion(app.currentIndex, false);
     }, 1500);
+
+    // 題目卡片上的單點「🔊 朗讀題目」按鈕（同步於點擊手勢內直接發聲，確保 iPad 可隨時喚醒粵語朗讀）
+    els.btnTapSpeakQ.addEventListener('click', async e => {
+      e.preventDefault();
+      e.currentTarget.blur();
+      if (app.state !== STATE.READING && app.state !== STATE.WAITING) return;
+      const qObj = app.questions[app.currentIndex];
+      if (!qObj) return;
+      const qText = qObj.text || `第 ${app.currentIndex + 1} 題`;
+
+      clearAllTimers();
+      stopTeacherAudioBuffer();
+      setSafariAudioSession('auto');
+      ensureAudioContext();
+      app.state = STATE.READING;
+
+      els.statusCircle.textContent = '🔊';
+      els.statusCircle.className = 'w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-zinc-900 border-4 border-yellow-400 flex items-center justify-center text-7xl sm:text-8xl shadow-2xl transition-all';
+      els.statusTitle.textContent = '正在朗讀題目…';
+      els.statusTitle.className = 'text-3xl sm:text-5xl font-extrabold text-yellow-400 tracking-wide';
+      els.statusSubtext.textContent = '請先專心聽題目（空白鍵已暫時鎖定）';
+
+      if (qObj.audioFileId) {
+        const cachedBlob = await TeacherAudioCache.get(qObj.audioFileId);
+        if (cachedBlob && app.state === STATE.READING) {
+          playTeacherBlob(
+            cachedBlob,
+            () => { if (app.state === STATE.READING) enterWaitingState(); },
+            () => {
+              if (app.state === STATE.READING) {
+                speakCantonese(qText, () => { if (app.state === STATE.READING) enterWaitingState(); });
+              }
+            }
+          );
+          return;
+        }
+      }
+
+      speakCantonese(qText, () => {
+        if (app.state === STATE.READING) enterWaitingState();
+      }, { syncImmediate: true });
+    });
 
     els.btnTogglePause.addEventListener('click', () => {
       app.reminderPaused = !app.reminderPaused;
